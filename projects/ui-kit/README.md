@@ -13,6 +13,7 @@ Angular UI library for BePower design system components.
 - [UIIcon](./docs/components/ui-icon.md)
 - [UIInputField](./docs/components/ui-input-field.md)
 - [UIPictogram](./docs/components/ui-pictogram.md)
+- [UISearch](./docs/components/ui-search.md)
 - [UIRadioButton](./docs/components/ui-radio-button.md)
 - [UIRadioCard](./docs/components/ui-radio-card.md)
 - [UIPage](./docs/components/ui-page.md)

@@ -1,0 +1,58 @@
+import { type Meta, moduleMetadata, type StoryObj } from '@storybook/angular-vite';
+
+import { UISearch } from '../src/lib/components/search/ui-search';
+
+const meta = {
+  title: 'Components/Search',
+  component: UISearch,
+  tags: ['autodocs'],
+  decorators: [moduleMetadata({ imports: [UISearch] })],
+  parameters: { layout: 'padded' },
+  argTypes: {
+    context: { control: 'select', options: ['entry', 'search-page'] },
+  },
+  args: {
+    context: 'entry',
+    placeholder: 'Dove vuoi ricaricare?',
+    ariaLabel: 'Cerca una località',
+    clearLabel: 'Cancella ricerca',
+    closeLabel: 'Chiudi ricerca',
+    disabled: false,
+    invalid: false,
+    value: '',
+  },
+  render: (args) => ({
+    props: args,
+    template: `
+      <ui-search
+        style="display: block; inline-size: 100%"
+        [context]="context"
+        [placeholder]="placeholder"
+        [ariaLabel]="ariaLabel"
+        [clearLabel]="clearLabel"
+        [closeLabel]="closeLabel"
+        [errorText]="errorText"
+        [invalid]="invalid"
+        [disabled]="disabled"
+        [(value)]="value"
+      ></ui-search>
+    `,
+  }),
+} satisfies Meta<UISearch>;
+
+export default meta;
+type Story = StoryObj<UISearch>;
+
+export const Entry: Story = {};
+
+export const Filled: Story = { args: { value: 'Milano' } };
+
+export const Error: Story = {
+  args: { value: 'Xyz', errorText: 'Inserisci una località valida.' },
+};
+
+export const Disabled: Story = { args: { disabled: true } };
+
+export const SearchPage: Story = { args: { context: 'search-page' } };
+
+export const SearchPageTyping: Story = { args: { context: 'search-page', value: 'Via' } };
