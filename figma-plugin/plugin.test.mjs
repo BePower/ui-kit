@@ -684,6 +684,27 @@ test('catalog generation preserves master IDs, properties and external content o
   assert.equal(ringOf(entryFocused).cornerRadius, 12);
   assert.equal(ringOf(searchPage).x, 4);
   assert.equal(ringOf(searchPage).cornerRadius, 4);
+  // As in Foundation, the ring is a child of the variant root, absolute, at the Field's offset.
+  // The root height must hug the 42px Field: a taller root centers the Field below the ring.
+  for (const [node, offset, width] of [
+    [entryFocused, -4, 335],
+    [searchPage, 4, 287],
+  ]) {
+    const ring = ringOf(node);
+    assert.equal(ring.parent, node);
+    assert.equal(ring.layoutPositioning, 'ABSOLUTE');
+    assert.equal(ring.x, offset);
+    assert.equal(ring.y, offset);
+    assert.equal(ring.width, width);
+    assert.equal(ring.height, 42 - 2 * offset);
+    assert.equal(ring.strokeAlign, 'INSIDE');
+    assert.equal(node.counterAxisSizingMode, 'AUTO');
+    assert.equal(node.layoutMode, 'HORIZONTAL');
+    assert.equal(
+      node.children.filter((child) => child.getPluginData('bepower-role') === 'Focus ring').length,
+      1,
+    );
+  }
   // Focus keeps the 1px border; only Hover thickens it.
   assert.equal(fieldOf(entryFocused).strokeWeight, 1);
   assert.equal(fieldOf(tagged('search/entry/hover/off')).strokeWeight, 2);
@@ -1669,4 +1690,32 @@ test('generated hierarchy has no component dependency cycles', async () => {
   }
   masters.forEach(inspect);
   assert.equal(checked.size, masters.length);
+});
+
+test('search variants left with a fixed tall root by 490c22b are updated in place', async () => {
+  const env = environment();
+  await env.run();
+  const tagged = (id) =>
+    env.document.findOne((node) => node.getPluginData('bepower-source') === id);
+  const ids = ['search/entry/default/on', 'search/search-page/default/on'];
+  const before = ids.map((id) => {
+    const node = tagged(id);
+    node.counterAxisSizingMode = 'FIXED'; // legacy: fixed at the empty master's height
+    node.resize(327, 100);
+    return [node.id, node.children.map((child) => child.id)];
+  });
+  const rings = () =>
+    env.document.findAll((node) => node.getPluginData('bepower-role') === 'Focus ring').length;
+  const count = rings();
+  await env.run();
+  assert.equal(rings(), count, 'rerun creates no second ring');
+  ids.forEach((id, index) => {
+    const node = tagged(id);
+    assert.equal(node.id, before[index][0]);
+    assert.deepEqual(
+      node.children.map((child) => child.id),
+      before[index][1],
+    );
+    assert.equal(node.counterAxisSizingMode, 'AUTO');
+  });
 });

@@ -1019,8 +1019,11 @@ async function renderComponents({
         node.layoutMode = 'HORIZONTAL';
         node.counterAxisAlignItems = 'CENTER';
         node.itemSpacing = n['size-80'];
-        node.counterAxisSizingMode = 'FIXED';
         node.resize(327, node.height);
+        // Height hugs the 42px Field (Figma: 42 in search-page, hug in entry). Leaving it FIXED at
+        // the height of the empty master (490c22b) made the root taller than the Field, the
+        // centered Field drifted down and the Focus ring (absolute, root coordinates) sat above it.
+        node.counterAxisSizingMode = 'AUTO';
         const isError = state.id === 'error';
         const isDisabled = state.id === 'disabled';
 
