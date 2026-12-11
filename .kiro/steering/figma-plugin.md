@@ -48,6 +48,22 @@ Masters are already in use. Preserve master/set/slot/property identities:
   width and hugs wrapped text; exercise narrow grids, one column, long copy and bottom-padding switches.
 - Text-button masters hug labels; expanded footers fill width. Center labels, reset legacy
   stretch/grow and prevent hidden custom slots from offsetting text. Test “Scopri di più”.
+- Never size a variant root with `counterAxisSizingMode = 'FIXED'` from a height read while the
+  master is still empty: the root stays taller than its content, centered children drift and
+  absolute overlays (e.g. Search "Focus ring" at 4,4) land outside the field. Use `AUTO` (hug)
+  unless Figma fixes the height, and test overlay parent, `layoutPositioning` and x/y.
+
+## New components
+
+- Every component exported from `projects/ui-kit/src/lib/components/index.ts` needs an explicit
+  adapter in `figma-plugin/components.js`, otherwise every catalog test fails with
+  `Exported component has no Figma adapter: <name>` and the component count assertion breaks.
+- Build the adapter from the real Figma set (axes, variant list, overlay nodes such as focus
+  rings), not from the Angular API alone. Adding a state later inserts variants into the existing
+  set; update counts and keep the rerun test (no new masters, no duplicated nodes).
+- Search reference (Foundation `EPZunrpuNi85EbwCWbQbSn`, set `4627:756`): focus keeps the 1px
+  border and adds a 2px ring sibling of the field (entry 4px outside r12, search-page 4px inside
+  r4); only hover/typing use a 2px border; Disabled exists for entry only.
 
 ## Evidence and incidents
 
@@ -78,3 +94,7 @@ claims in `figma-plugin/PUBLISHING.md`:
   Records cannot track out-of-band publishing.
 - Plugin publication, execution in a file and design-library publication are separate operations.
   Green deployment does not validate mockups; do not publish externally merely for local testing.
+- `Deploy plugin to Figma` failing with `The provided token seem to be no longer valid.` means the
+  `FIGMA_WEB_AUTHN_TOKEN` repository secret expired. Code fixes cannot help: a person renews it in
+  GitHub → Settings → Secrets → Actions, then the job is re-run. Report the published build id
+  from the latest successful deployment (`gh api repos/BePower/ui-kit/deployments`).
