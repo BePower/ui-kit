@@ -23,6 +23,7 @@ Load only the guidance relevant to the task:
 | Requested PR preparation/submission          | [prepare-pull-request](../skills/prepare-pull-request/SKILL.md)       |
 | Shared behavior or SonarCloud findings       | [code-quality](code-quality.md)                                       |
 | Storybook authoring/configuration            | [storybook](storybook.md)                                             |
+| Figma/ClickUp MCP setup or access failures   | [tool-access](tool-access.md)                                         |
 
 Load required tool-specific skills before Figma calls. Discover optional tools/skills rather than
 assuming availability; delegate only when authorized. Continue local work if tools are unavailable
