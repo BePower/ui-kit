@@ -27,8 +27,11 @@ Load only the guidance relevant to the task:
 
 ## Lessons learned
 
-- Work directly in `/Users/martaabruzzese/Documents/repository/ui-kit` on a feature branch. Do not
-  create git worktrees, and tell delegated agents the same.
+- Work directly in the repository checkout on a feature branch. Do not create git worktrees, and
+  tell delegated agents the same.
+- Never write machine-local references (absolute paths, home folders, usernames, local tool
+  locations, scratch files) into tracked files, PR text or ClickUp. Use repository-relative paths
+  and generic commands.
 - Read every Figma variant of a component (Default, Hover, Focus, Disabled, Error, Filled, per
   context) with `get_figma_data` before styling it. Do not infer a state from its name; record the
   values (tokens, border width, ring offset/radius) in the handover. Missing states in Figma are

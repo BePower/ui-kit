@@ -72,8 +72,8 @@ servers. Never paste a token into chat, the repo or a log; store it only in **Se
 | Symptom                                                             | Cause                                                          | Fix (owner)                                                                                                                   |
 | ------------------------------------------------------------------- | -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
 | `git push`: `organization has enabled or enforced SAML SSO`         | SSH key not authorized for BePower                             | GitHub → Settings → SSH keys → Configure SSO → Authorize BePower                                                              |
-| `gh: command not found`                                             | CLI missing; agents cannot run Homebrew                        | `brew install gh` in the owner's terminal; binary is `/opt/homebrew/bin/gh`                                                   |
+| `gh: command not found`                                             | GitHub CLI not installed; agents may be unable to install it   | The owner installs GitHub CLI from [cli.github.com](https://cli.github.com)                                                   |
 | Owner's `gh` works, agent's says `not logged into any GitHub hosts` | Owner's shell uses `GITHUB_TOKEN`, which agents do not inherit | `env -u GITHUB_TOKEN gh auth login --hostname github.com --git-protocol ssh --web` (stored in keyring), authorize BePower SSO |
 
-Agents call `/opt/homebrew/bin/gh` by full path, never ask for tokens in chat, and check
-`gh pr list --head <branch>` before creating a PR.
+If `gh` is not on the agent's `PATH`, locate it with `command -v gh` rather than assuming a path.
+Never ask for tokens in chat, and check `gh pr list --head <branch>` before creating a PR.
