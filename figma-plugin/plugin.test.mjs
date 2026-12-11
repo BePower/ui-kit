@@ -656,11 +656,15 @@ test('catalog generation preserves master IDs, properties and external content o
     assert.ok(pictogramDocumentation.includes(expected), `documents guideline: ${expected}`);
   }
   const searchSet = tagged('components/search');
-  assert.equal(searchSet.children.length, 12);
+  // 2 contexts × (Default, Hover, Error × Focus Off/On + Disabled Focus Off) = 14 variants.
+  assert.equal(searchSet.children.length, 14);
   assert.deepEqual(
     [...new Set(searchSet.children.map((node) => node.getPluginData('bepower-source')))].length,
-    12,
+    14,
   );
+  for (const context of ['entry', 'search-page']) {
+    assert.ok(tagged(`search/${context}/disabled/off`), `${context} has a Disabled variant`);
+  }
   const searchEntry = tagged('search/entry/default/off');
   const searchPage = tagged('search/search-page/error/on');
   const closeOf = (node) =>
@@ -668,6 +672,22 @@ test('catalog generation preserves master IDs, properties and external content o
   assert.equal(closeOf(searchEntry).visible, false);
   assert.equal(closeOf(searchPage).visible, true);
   assert.equal(searchEntry.width, 327);
+  const ringOf = (node) =>
+    node.children.find((child) => child.getPluginData('bepower-role') === 'Focus ring');
+  const fieldOf = (node) =>
+    node.children.find((child) => child.getPluginData('bepower-role') === 'Field');
+  const entryFocused = tagged('search/entry/default/on');
+  assert.equal(ringOf(searchEntry).visible, false);
+  assert.equal(ringOf(entryFocused).visible, true);
+  assert.equal(ringOf(entryFocused).strokeWeight, 2);
+  assert.equal(ringOf(entryFocused).x, -4);
+  assert.equal(ringOf(entryFocused).cornerRadius, 12);
+  assert.equal(ringOf(searchPage).x, 4);
+  assert.equal(ringOf(searchPage).cornerRadius, 4);
+  // Focus keeps the 1px border; only Hover thickens it.
+  assert.equal(fieldOf(entryFocused).strokeWeight, 1);
+  assert.equal(fieldOf(tagged('search/entry/hover/off')).strokeWeight, 2);
+  assert.equal(fieldOf(tagged('search/entry/disabled/off')).strokeWeight, 1);
   assert.ok(
     Object.keys(searchSet.componentPropertyDefinitions).some((name) =>
       name.startsWith('Placeholder#'),

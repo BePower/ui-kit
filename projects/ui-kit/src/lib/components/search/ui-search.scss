@@ -104,13 +104,15 @@ button:focus-visible {
   color: colors.$color-error-ruby-red;
 }
 
-// Hover: thicker border (Figma State=Hover).
+// Thicker border: Figma State=Hover (entry) and State=Typing (search page, text present).
+// Focus does NOT change the border width: it only adds the ring below.
 .control:hover,
-:host(.focused) .control {
+:host(.search-page.filled) .control {
   border-width: sizes.$size-20;
 }
 
-// Focus ring (Figma Focus=On): outer ring in the entry context, inset ring in the search page.
+// Focus ring (Figma Focus=On): 2px ring, 4px outside the field in entry (2px gap, radius 12px)
+// and 4px inside the field in search page (radius 4px).
 .control:has(input:focus) {
   outline: sizes.$size-20 solid colors.$color-grey-default-grey;
   outline-offset: sizes.$size-20;
@@ -140,4 +142,17 @@ button:focus-visible {
 :host(.disabled) input,
 :host(.disabled) input::placeholder {
   color: colors.$color-grey-default-grey-72;
+}
+
+:host(.disabled) .control {
+  cursor: not-allowed;
+}
+
+:host(.disabled) input {
+  cursor: not-allowed;
+}
+
+button:disabled {
+  color: colors.$color-grey-default-grey-72;
+  cursor: not-allowed;
 }

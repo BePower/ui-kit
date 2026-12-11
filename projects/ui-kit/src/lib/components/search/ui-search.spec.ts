@@ -135,6 +135,19 @@ describe('UISearch', () => {
     expect(fixture.nativeElement.classList.contains('disabled')).toBe(true);
   });
 
+  it('disables the close button with the field in the search-page context', () => {
+    const fixture = render(UISearch, {
+      ariaLabel: 'Cerca',
+      context: 'search-page',
+      closeLabel: 'Chiudi',
+    });
+    const close = () => shadow(fixture).querySelector<HTMLButtonElement>('.close')!;
+    expect(close().disabled).toBe(false);
+    setInputs(fixture, { disabled: '' });
+    fixture.detectChanges();
+    expect(close().disabled).toBe(true);
+  });
+
   it('integrates with Angular Forms', () => {
     configureComponent(FormHost);
     const fixture = TestBed.createComponent(FormHost);

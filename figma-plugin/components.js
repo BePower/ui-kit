@@ -1004,11 +1004,14 @@ async function renderComponents({
     { id: 'default', name: 'Default' },
     { id: 'hover', name: 'Hover' },
     { id: 'error', name: 'Error' },
+    { id: 'disabled', name: 'Disabled' },
   ];
   const searches = [];
   for (const context of DATA.components.search.inputs.context.values) {
     for (const state of searchStates) {
       for (const focused of [false, true]) {
+        // A disabled field cannot take focus: Figma has no Disabled + Focus=On variant.
+        if (state.id === 'disabled' && focused) continue;
         const node = master(
           `search/${context}/${state.id}/${focused ? 'on' : 'off'}`,
           `Context=${context}, State=${state.name}, Focus=${focused ? 'On' : 'Off'}`,
@@ -1019,6 +1022,7 @@ async function renderComponents({
         node.counterAxisSizingMode = 'FIXED';
         node.resize(327, node.height);
         const isError = state.id === 'error';
+        const isDisabled = state.id === 'disabled';
 
         const field = frame(node, 'Field', 'HORIZONTAL');
         fixed(field, 327, 42);
@@ -1030,9 +1034,24 @@ async function renderComponents({
         field.itemSpacing = n['size-80'];
         field.cornerRadius = n['size-80'];
         field.strokeAlign = 'INSIDE';
-        field.strokeWeight = state.id === 'hover' || focused ? n['size-20'] : n['size-10'];
-        bindFill(field, isError ? 'color-error-lavender-blush' : 'color-grey-white');
-        bindStroke(field, isError ? 'color-error-allert-red' : 'color-grey-default-grey');
+        // Figma: only Hover thickens the border; Focus keeps 1px and adds the ring below.
+        field.strokeWeight = state.id === 'hover' ? n['size-20'] : n['size-10'];
+        bindFill(
+          field,
+          isError
+            ? 'color-error-lavender-blush'
+            : isDisabled
+              ? 'color-grey-light-grey'
+              : 'color-grey-white',
+        );
+        bindStroke(
+          field,
+          isError
+            ? 'color-error-allert-red'
+            : isDisabled
+              ? 'color-grey-default-grey-72'
+              : 'color-grey-default-grey',
+        );
 
         icon(field, 'Lens', 'lens', 'no-fill', 24);
         const value = await text(field, 'Placeholder', 'Cerca', 'p-m');
@@ -1042,6 +1061,22 @@ async function renderComponents({
 
         const close = icon(node, 'Close', 'close', 'no-fill', 24);
         close.visible = context === 'search-page';
+
+        // Focus ring (Figma Focus=On): 2px, outside the field in entry, inset in search-page.
+        const isPage = context === 'search-page';
+        const focusRing = frame(node, 'Focus ring');
+        const ringInset = isPage ? n['size-40'] : -n['size-40'];
+        const fieldWidth = isPage ? 327 - n['size-80'] - 24 : 327;
+        fixed(focusRing, fieldWidth - 2 * ringInset, 42 - 2 * ringInset);
+        focusRing.layoutMode = 'NONE';
+        focusRing.layoutPositioning = 'ABSOLUTE';
+        focusRing.x = focusRing.y = ringInset;
+        focusRing.cornerRadius = isPage ? n['size-40'] : n['size-120'];
+        focusRing.strokeAlign = 'INSIDE';
+        focusRing.strokeWeight = n['size-20'];
+        focusRing.fills = [];
+        focusRing.visible = focused;
+        bindStroke(focusRing, 'color-grey-default-grey');
         searches.push(node);
       }
     }
@@ -1050,7 +1085,7 @@ async function renderComponents({
     'search',
     'UISearch',
     searches,
-    'Context entry/search-page × State Default/Hover/Error × Focus Off/On dal riferimento Foundation. Filled, Disabled e il pulsante cancella (clearLabel) sono gestiti dal codice Angular e non hanno una variante Figma: filled mostra il testo al posto del placeholder, disabled usa grey-light-grey. Il pulsante chiudi è visibile solo in search-page.',
+    'Context entry/search-page × State Default/Hover/Error/Disabled × Focus Off/On dal riferimento Foundation (Disabled solo Focus Off: un campo disabilitato non prende il focus; in Foundation esiste solo per entry, per search-page è derivato). Focus: bordo invariato più anello 2px Default Grey, esterno (offset 4px, radius 12px) in entry, interno (inset 4px, radius 4px) in search-page. Filled e il pulsante cancella (clearLabel) sono gestiti dal codice Angular e non hanno una variante Figma: filled mostra il testo al posto del placeholder. Il pulsante chiudi è visibile solo in search-page.',
   );
   for (const node of searches) {
     const field = child(node, 'Field', 'FRAME');

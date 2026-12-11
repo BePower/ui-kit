@@ -53,6 +53,19 @@ export const Error: Story = {
 
 export const Disabled: Story = { args: { disabled: true } };
 
+export const DisabledWithValue: Story = { args: { disabled: true, value: 'Milano' } };
+
+// Focus=On: moves focus into the field so the 2px ring (outside in entry, inset in search page) shows.
+const focusField: Story['play'] = ({ canvasElement }) => {
+  canvasElement.querySelector('ui-search')?.shadowRoot?.querySelector('input')?.focus();
+};
+
+export const Focused: Story = { play: focusField };
+
+export const SearchPageFocused: Story = { args: { context: 'search-page' }, play: focusField };
+
+export const SearchPageDisabled: Story = { args: { context: 'search-page', disabled: true } };
+
 export const SearchPage: Story = { args: { context: 'search-page' } };
 
 export const SearchPageTyping: Story = { args: { context: 'search-page', value: 'Via' } };

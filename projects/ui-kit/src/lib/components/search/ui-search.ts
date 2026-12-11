@@ -68,6 +68,7 @@ let nextId = 0;
         <button
           class="close"
           type="button"
+          [disabled]="isDisabled()"
           [attr.aria-label]="closeLabel()"
           (click)="closed.emit()"
         >

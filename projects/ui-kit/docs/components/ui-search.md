@@ -80,6 +80,12 @@ Clearing returns focus to the input.
 
 ## Notes
 
-- Visual states follow Figma "Search": hover thickens the border, focus adds a ring, error uses the
-  error tokens, disabled uses the light grey background.
+- Visual states follow Figma "Search" (Foundation, node `4621:356`):
+  - Hover (entry) and typing (search page, text present): 2px border.
+  - Focus keeps the border width and adds a 2px `grey-default-grey` ring: outside the field in
+    `entry` (4px out, 2px gap, radius 12px), inside the field in `search-page` (4px in, radius 4px).
+  - Error uses the error tokens (`error-lavender-blush` fill, `error-allert-red` border).
+  - Disabled: `grey-light-grey` fill, 1px `grey-default-grey-72` border, `grey-default-grey-72` text,
+    no clear button, native `disabled` on the input and on the close button. Figma defines it only
+    for `entry`; `search-page` is derived from it.
 - Uses `ViewEncapsulation.ShadowDom`.
