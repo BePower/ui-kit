@@ -1,0 +1,158 @@
+@use 'foundations/colors' as colors;
+@use 'foundations/root' as root;
+@use 'foundations/sizes' as sizes;
+@use 'foundations/typography' as typography;
+
+:host {
+  @include root.shadow-root;
+  box-sizing: border-box;
+  display: block;
+  inline-size: 100%;
+  max-inline-size: 100%;
+  min-inline-size: 0;
+  color: colors.$color-grey-default-grey;
+}
+
+.row {
+  align-items: center;
+  display: flex;
+  gap: sizes.$size-80;
+  inline-size: 100%;
+}
+
+.field {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: sizes.$size-80;
+  min-inline-size: 0;
+}
+
+.control {
+  align-items: center;
+  background: colors.$color-grey-white;
+  block-size: 2.625rem;
+  border: sizes.$size-10 solid colors.$color-grey-default-grey;
+  border-radius: sizes.$size-80;
+  box-sizing: border-box;
+  display: flex;
+  gap: sizes.$size-80;
+  inline-size: 100%;
+  padding: sizes.$size-80 sizes.$size-160;
+}
+
+.lens {
+  color: colors.$color-grey-default-grey-72;
+  flex: 0 0 auto;
+}
+
+input {
+  @include typography.p-m;
+  appearance: none;
+  background: transparent;
+  border: 0;
+  color: colors.$color-grey-default-grey;
+  flex: 1 1 auto;
+  font-family: inherit;
+  inline-size: 100%;
+  min-inline-size: 0;
+  outline: 0;
+  padding: 0;
+}
+
+input::placeholder {
+  color: colors.$color-grey-default-grey-72;
+  opacity: 1;
+}
+
+input::-webkit-search-cancel-button,
+input::-webkit-search-decoration {
+  appearance: none;
+  display: none;
+}
+
+button {
+  align-items: center;
+  appearance: none;
+  background: transparent;
+  border: 0;
+  border-radius: sizes.$size-40;
+  color: colors.$color-grey-default-grey;
+  cursor: pointer;
+  display: inline-flex;
+  flex: 0 0 auto;
+  justify-content: center;
+  padding: 0;
+}
+
+.clear {
+  block-size: sizes.$size-240;
+  inline-size: sizes.$size-240;
+}
+
+.close {
+  block-size: 2.625rem;
+  inline-size: 2.625rem;
+}
+
+button:focus-visible {
+  outline: sizes.$size-20 solid colors.$color-grey-default-grey;
+}
+
+.message {
+  @include typography.p-s;
+  color: colors.$color-error-ruby-red;
+}
+
+// Thicker border: Figma State=Hover (entry) and State=Typing (search page, text present).
+// Focus does NOT change the border width: it only adds the ring below.
+.control:hover,
+:host(.search-page.filled) .control {
+  border-width: sizes.$size-20;
+}
+
+// Focus ring (Figma Focus=On): 2px ring, 4px outside the field in entry (2px gap, radius 12px)
+// and 4px inside the field in search page (radius 4px).
+.control:has(input:focus) {
+  outline: sizes.$size-20 solid colors.$color-grey-default-grey;
+  outline-offset: sizes.$size-20;
+}
+
+:host(.search-page) .control:has(input:focus) {
+  outline-offset: calc(-1 * #{sizes.$size-60});
+}
+
+:host(.error) .control {
+  background: colors.$color-error-lavender-blush;
+  border-color: colors.$color-error-allert-red;
+}
+
+:host(.error) input,
+:host(.error) input::placeholder {
+  color: colors.$color-error-ruby-red;
+}
+
+:host(.disabled) .control,
+:host(.disabled) .control:hover {
+  background: colors.$color-grey-light-grey;
+  border-color: colors.$color-grey-default-grey-72;
+  border-width: sizes.$size-10;
+}
+
+:host(.disabled) input,
+:host(.disabled) input::placeholder {
+  color: colors.$color-grey-default-grey-72;
+}
+
+:host(.disabled) .control {
+  cursor: not-allowed;
+}
+
+:host(.disabled) input {
+  cursor: not-allowed;
+}
+
+button:disabled {
+  color: colors.$color-grey-default-grey-72;
+  cursor: not-allowed;
+}

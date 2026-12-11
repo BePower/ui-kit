@@ -413,7 +413,7 @@ test('generated data retains repository mappings', () => {
     [...data.components.pictogram.inputs.name.values].sort(),
   );
   assert.ok(Object.values(data.pictograms).every((svg) => /<svg/.test(svg)));
-  assert.equal(Object.keys(data.components).length, 15);
+  assert.equal(Object.keys(data.components).length, 16);
   assert.deepEqual(data.components.pictogram.inputs.size.values, ['s', 'm', 'l']);
   assert.equal(data.components.pictogram.inputs.size.default, "'m'");
   assert.equal(data.components.row.inputs.gap.default, "'none'");
@@ -655,6 +655,65 @@ test('catalog generation preserves master IDs, properties and external content o
   ]) {
     assert.ok(pictogramDocumentation.includes(expected), `documents guideline: ${expected}`);
   }
+  const searchSet = tagged('components/search');
+  // 2 contexts × (Default, Hover, Error × Focus Off/On + Disabled Focus Off) = 14 variants.
+  assert.equal(searchSet.children.length, 14);
+  assert.deepEqual(
+    [...new Set(searchSet.children.map((node) => node.getPluginData('bepower-source')))].length,
+    14,
+  );
+  for (const context of ['entry', 'search-page']) {
+    assert.ok(tagged(`search/${context}/disabled/off`), `${context} has a Disabled variant`);
+  }
+  const searchEntry = tagged('search/entry/default/off');
+  const searchPage = tagged('search/search-page/error/on');
+  const closeOf = (node) =>
+    node.children.find((child) => child.getPluginData('bepower-role') === 'Close');
+  assert.equal(closeOf(searchEntry).visible, false);
+  assert.equal(closeOf(searchPage).visible, true);
+  assert.equal(searchEntry.width, 327);
+  const ringOf = (node) =>
+    node.children.find((child) => child.getPluginData('bepower-role') === 'Focus ring');
+  const fieldOf = (node) =>
+    node.children.find((child) => child.getPluginData('bepower-role') === 'Field');
+  const entryFocused = tagged('search/entry/default/on');
+  assert.equal(ringOf(searchEntry).visible, false);
+  assert.equal(ringOf(entryFocused).visible, true);
+  assert.equal(ringOf(entryFocused).strokeWeight, 2);
+  assert.equal(ringOf(entryFocused).x, -4);
+  assert.equal(ringOf(entryFocused).cornerRadius, 12);
+  assert.equal(ringOf(searchPage).x, 4);
+  assert.equal(ringOf(searchPage).cornerRadius, 4);
+  // As in Foundation, the ring is a child of the variant root, absolute, at the Field's offset.
+  // The root height must hug the 42px Field: a taller root centers the Field below the ring.
+  for (const [node, offset, width] of [
+    [entryFocused, -4, 335],
+    [searchPage, 4, 287],
+  ]) {
+    const ring = ringOf(node);
+    assert.equal(ring.parent, node);
+    assert.equal(ring.layoutPositioning, 'ABSOLUTE');
+    assert.equal(ring.x, offset);
+    assert.equal(ring.y, offset);
+    assert.equal(ring.width, width);
+    assert.equal(ring.height, 42 - 2 * offset);
+    assert.equal(ring.strokeAlign, 'INSIDE');
+    assert.equal(node.counterAxisSizingMode, 'AUTO');
+    assert.equal(node.layoutMode, 'HORIZONTAL');
+    assert.equal(
+      node.children.filter((child) => child.getPluginData('bepower-role') === 'Focus ring').length,
+      1,
+    );
+  }
+  // Focus keeps the 1px border; only Hover thickens it.
+  assert.equal(fieldOf(entryFocused).strokeWeight, 1);
+  assert.equal(fieldOf(tagged('search/entry/hover/off')).strokeWeight, 2);
+  assert.equal(fieldOf(tagged('search/entry/disabled/off')).strokeWeight, 1);
+  assert.ok(
+    Object.keys(searchSet.componentPropertyDefinitions).some((name) =>
+      name.startsWith('Placeholder#'),
+    ),
+  );
   const inputSet = tagged('components/input-field');
   assert.equal(inputSet.children.length, 5);
   assert.deepEqual(
@@ -719,7 +778,10 @@ test('catalog generation preserves master IDs, properties and external content o
   ]) {
     assert.equal(tagged(setId).children[0].getPluginData('bepower-source'), defaultId);
   }
-  assert.equal(masters.length, iconCount + 206 + rowCount + radioButtonSet.children.length);
+  assert.equal(
+    masters.length,
+    iconCount + 206 + rowCount + radioButtonSet.children.length + searchSet.children.length,
+  );
   const masterIds = masters.map((node) => node.id);
   const radioSets = ['radio-card', 'radio-card/title-only', 'radio-card/description-only'].map(
     (id) => tagged(`components/${id}`),
@@ -764,6 +826,7 @@ test('catalog generation preserves master IDs, properties and external content o
     '_RadioButton',
     '_RadioCard',
     '_Row',
+    '_Search',
     '_Text',
     '_Title',
     '_Composition',
@@ -1627,4 +1690,32 @@ test('generated hierarchy has no component dependency cycles', async () => {
   }
   masters.forEach(inspect);
   assert.equal(checked.size, masters.length);
+});
+
+test('search variants left with a fixed tall root by 490c22b are updated in place', async () => {
+  const env = environment();
+  await env.run();
+  const tagged = (id) =>
+    env.document.findOne((node) => node.getPluginData('bepower-source') === id);
+  const ids = ['search/entry/default/on', 'search/search-page/default/on'];
+  const before = ids.map((id) => {
+    const node = tagged(id);
+    node.counterAxisSizingMode = 'FIXED'; // legacy: fixed at the empty master's height
+    node.resize(327, 100);
+    return [node.id, node.children.map((child) => child.id)];
+  });
+  const rings = () =>
+    env.document.findAll((node) => node.getPluginData('bepower-role') === 'Focus ring').length;
+  const count = rings();
+  await env.run();
+  assert.equal(rings(), count, 'rerun creates no second ring');
+  ids.forEach((id, index) => {
+    const node = tagged(id);
+    assert.equal(node.id, before[index][0]);
+    assert.deepEqual(
+      node.children.map((child) => child.id),
+      before[index][1],
+    );
+    assert.equal(node.counterAxisSizingMode, 'AUTO');
+  });
 });

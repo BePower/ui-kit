@@ -25,6 +25,22 @@ Load only the guidance relevant to the task:
 | Storybook authoring/configuration            | [storybook](storybook.md)                                             |
 | Figma/ClickUp MCP setup or access failures   | [tool-access](tool-access.md)                                         |
 
+## Lessons learned
+
+- Work directly in the repository checkout on a feature branch. Do not create git worktrees, and
+  tell delegated agents the same.
+- Never write machine-local references (absolute paths, home folders, usernames, local tool
+  locations, scratch files) into tracked files, PR text or ClickUp. Use repository-relative paths
+  and generic commands.
+- Read every Figma variant of a component (Default, Hover, Focus, Disabled, Error, Filled, per
+  context) with `get_figma_data` before styling it. Do not infer a state from its name; record the
+  values (tokens, border width, ring offset/radius) in the handover. Missing states in Figma are
+  reported as derived, not invented silently.
+- A new public export needs its Figma plugin adapter in the same PR, or `Build Figma plugin` fails
+  with `Exported component has no Figma adapter: <name>` (see [figma-plugin](figma-plugin.md)).
+- Report only what was read live in this turn (PR, checks, deploys); unverified rendering stays
+  listed as outstanding.
+
 Load required tool-specific skills before Figma calls. Discover optional tools/skills rather than
 assuming availability; delegate only when authorized. Continue local work if tools are unavailable
 and report the limit. Mock tests do not establish native rendering or preservation of Figma overrides.

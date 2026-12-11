@@ -1,0 +1,210 @@
+import { Component } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { FormControl, ReactiveFormsModule } from '@angular/forms';
+import { configureComponent, render, setInputs, shadow } from '../../../../../../testing/helpers';
+import { UISearch } from './ui-search';
+
+@Component({
+  imports: [ReactiveFormsModule, UISearch],
+  template: `<ui-search ariaLabel="Cerca" [formControl]="control"></ui-search>`,
+})
+class FormHost {
+  control = new FormControl('Milano');
+}
+
+function type(root: ShadowRoot, text: string): HTMLInputElement {
+  const input = root.querySelector('input')!;
+  input.value = text;
+  input.dispatchEvent(new Event('input'));
+  return input;
+}
+
+describe('UISearch', () => {
+  it('renders a named native search input with placeholder', () => {
+    const fixture = render(UISearch, { ariaLabel: 'Cerca', placeholder: 'Dove?', name: 'q' });
+    const input = shadow(fixture).querySelector('input')!;
+    expect(input.type).toBe('search');
+    expect(input.getAttribute('aria-label')).toBe('Cerca');
+    expect(input.placeholder).toBe('Dove?');
+    expect(input.name).toBe('q');
+    expect(shadow(fixture).querySelector('.clear')).toBeNull();
+    expect(shadow(fixture).querySelector('.close')).toBeNull();
+  });
+
+  it('accepts ariaLabelledby and rejects missing or blank names', () => {
+    const fixture = render(UISearch, { ariaLabelledby: 'ext' });
+    expect(shadow(fixture).querySelector('input')!.getAttribute('aria-labelledby')).toBe('ext');
+
+    const bad = TestBed.createComponent(UISearch);
+    setInputs(bad, { ariaLabel: ' ', ariaLabelledby: ' ' });
+    expect(() => bad.detectChanges()).toThrow('[UISearch] ariaLabel');
+  });
+
+  it('tracks value, focus and blur, and emits search on Enter', () => {
+    const fixture = render(UISearch, { ariaLabel: 'Cerca' });
+    const root = shadow(fixture);
+    const searched = vi.fn();
+    const blurred = vi.fn();
+    fixture.componentInstance.searched.subscribe(searched);
+    fixture.componentInstance.blurred.subscribe(blurred);
+
+    const input = root.querySelector('input')!;
+    input.dispatchEvent(new FocusEvent('focus'));
+    fixture.detectChanges();
+    expect(fixture.nativeElement.classList.contains('focused')).toBe(true);
+
+    type(root, 'Roma');
+    fixture.detectChanges();
+    expect(fixture.componentInstance.value()).toBe('Roma');
+    expect(fixture.nativeElement.classList.contains('filled')).toBe(true);
+
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    expect(searched).toHaveBeenCalledWith('Roma');
+
+    input.dispatchEvent(new FocusEvent('blur'));
+    fixture.detectChanges();
+    expect(blurred).toHaveBeenCalled();
+    expect(fixture.nativeElement.classList.contains('focused')).toBe(false);
+  });
+
+  it('shows a labelled clear button only when filled and clears with focus return', () => {
+    const fixture = render(UISearch, { ariaLabel: 'Cerca', clearLabel: 'Cancella' });
+    const root = shadow(fixture);
+    const cleared = vi.fn();
+    fixture.componentInstance.cleared.subscribe(cleared);
+    expect(root.querySelector('.clear')).toBeNull();
+
+    type(root, 'Roma');
+    fixture.detectChanges();
+    const clear = root.querySelector<HTMLButtonElement>('.clear')!;
+    expect(clear.getAttribute('aria-label')).toBe('Cancella');
+
+    clear.click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.value()).toBe('');
+    expect(root.querySelector('input')!.value).toBe('');
+    expect(cleared).toHaveBeenCalled();
+    expect(root.querySelector('.clear')).toBeNull();
+  });
+
+  it('does not render the clear button without a label or when disabled', () => {
+    const fixture = render(UISearch, { ariaLabel: 'Cerca', value: 'x' });
+    expect(shadow(fixture).querySelector('.clear')).toBeNull();
+    setInputs(fixture, { clearLabel: 'Cancella', disabled: '' });
+    fixture.detectChanges();
+    expect(shadow(fixture).querySelector('.clear')).toBeNull();
+  });
+
+  it('renders the close button only in the search-page context with a label', () => {
+    const fixture = render(UISearch, { ariaLabel: 'Cerca', closeLabel: 'Chiudi' });
+    expect(shadow(fixture).querySelector('.close')).toBeNull();
+
+    setInputs(fixture, { context: 'search-page' });
+    fixture.detectChanges();
+    const closed = vi.fn();
+    fixture.componentInstance.closed.subscribe(closed);
+    const close = shadow(fixture).querySelector<HTMLButtonElement>('.close')!;
+    expect(close.getAttribute('aria-label')).toBe('Chiudi');
+    expect(fixture.nativeElement.classList.contains('search-page')).toBe(true);
+    close.click();
+    expect(closed).toHaveBeenCalled();
+
+    setInputs(fixture, { closeLabel: undefined });
+    fixture.detectChanges();
+    expect(shadow(fixture).querySelector('.close')).toBeNull();
+  });
+
+  it('exposes error text as a linked alert and invalid state', () => {
+    const fixture = render(UISearch, { ariaLabel: 'Cerca', errorText: 'Località non valida' });
+    const root = shadow(fixture);
+    const input = root.querySelector('input')!;
+    const message = root.querySelector('.message')!;
+    expect(message.getAttribute('role')).toBe('alert');
+    expect(input.getAttribute('aria-describedby')).toBe(message.id);
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+    expect(fixture.nativeElement.classList.contains('error')).toBe(true);
+  });
+
+  it('supports invalid without a message and the disabled input', () => {
+    const fixture = render(UISearch, { ariaLabel: 'Cerca', invalid: '', disabled: '' });
+    const input = shadow(fixture).querySelector('input')!;
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+    expect(input.hasAttribute('aria-describedby')).toBe(false);
+    expect(shadow(fixture).querySelector('.message')).toBeNull();
+    expect(input.disabled).toBe(true);
+    expect(fixture.nativeElement.classList.contains('disabled')).toBe(true);
+  });
+
+  it('disables the close button with the field in the search-page context', () => {
+    const fixture = render(UISearch, {
+      ariaLabel: 'Cerca',
+      context: 'search-page',
+      closeLabel: 'Chiudi',
+    });
+    const close = () => shadow(fixture).querySelector<HTMLButtonElement>('.close')!;
+    expect(close().disabled).toBe(false);
+    setInputs(fixture, { disabled: '' });
+    fixture.detectChanges();
+    expect(close().disabled).toBe(true);
+  });
+
+  it('integrates with Angular Forms', () => {
+    configureComponent(FormHost);
+    const fixture = TestBed.createComponent(FormHost);
+    fixture.detectChanges();
+    const host = fixture.nativeElement.querySelector('ui-search') as HTMLElement;
+    const root = host.shadowRoot!;
+    const input = root.querySelector('input')!;
+    expect(input.value).toBe('Milano');
+
+    type(root, 'Torino');
+    expect(fixture.componentInstance.control.value).toBe('Torino');
+    input.dispatchEvent(new FocusEvent('blur'));
+    expect(fixture.componentInstance.control.touched).toBe(true);
+
+    fixture.componentInstance.control.setValue(null);
+    fixture.detectChanges();
+    expect(input.value).toBe('');
+    fixture.componentInstance.control.setValue(5 as never);
+    fixture.detectChanges();
+    expect(input.value).toBe('5');
+
+    fixture.componentInstance.control.disable();
+    fixture.detectChanges();
+    expect(input.disabled).toBe(true);
+  });
+
+  it('keeps ids unique across instances', () => {
+    const first = render(UISearch, { ariaLabel: 'A' });
+    const second = TestBed.createComponent(UISearch);
+    setInputs(second, { ariaLabel: 'B' });
+    second.detectChanges();
+    expect(first.componentInstance.inputId).not.toBe(second.componentInstance.inputId);
+  });
+
+  it('clears and notifies Angular Forms', () => {
+    configureComponent(FormHost);
+    const fixture = TestBed.createComponent(FormHost);
+    fixture.detectChanges();
+    const search = fixture.debugElement.children[0].componentInstance as UISearch;
+    search.onClear();
+    expect(fixture.componentInstance.control.value).toBe('');
+  });
+
+  it('updates host classes when signals change under OnPush', () => {
+    const fixture = render(UISearch, { ariaLabel: 'Cerca' });
+    const host = fixture.nativeElement as HTMLElement;
+    const has = (name: string) => host.classList.contains(name);
+    expect(['search-page', 'filled', 'disabled', 'error'].some(has)).toBe(false);
+
+    fixture.componentInstance.value.set('Roma');
+    setInputs(fixture, { context: 'search-page', disabled: true, errorText: 'Errore' });
+    fixture.detectChanges();
+    expect(['search-page', 'filled', 'disabled', 'error'].every(has)).toBe(true);
+
+    fixture.componentInstance.value.set('');
+    setInputs(fixture, { context: 'entry', disabled: false, errorText: undefined });
+    fixture.detectChanges();
+    expect(['search-page', 'filled', 'disabled', 'error'].some(has)).toBe(false);
+  });
+});
