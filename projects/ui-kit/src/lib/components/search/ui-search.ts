@@ -5,7 +5,6 @@ import {
   Component,
   computed,
   forwardRef,
-  HostBinding,
   input,
   model,
   output,
@@ -78,6 +77,13 @@ let nextId = 0;
     </div>
   `,
   styleUrl: 'ui-search.scss',
+  host: {
+    '[class.search-page]': "context() === 'search-page'",
+    '[class.focused]': 'focused()',
+    '[class.filled]': 'value().length > 0',
+    '[class.disabled]': 'isDisabled()',
+    '[class.error]': 'hasError()',
+  },
   providers: [
     {
       provide: NG_VALUE_ACCESSOR,
@@ -111,7 +117,7 @@ export class UISearch implements ControlValueAccessor, OnInit {
   readonly messageId = `${this.inputId}-message`;
 
   private readonly field = viewChild.required<ElementRef<HTMLInputElement>>('field');
-  private readonly focused = signal(false);
+  protected readonly focused = signal(false);
   private readonly formDisabled = signal(false);
   private onChange: (value: string) => void = () => {};
   private onTouched: () => void = () => {};
@@ -172,30 +178,5 @@ export class UISearch implements ControlValueAccessor, OnInit {
 
   setDisabledState(disabled: boolean): void {
     this.formDisabled.set(disabled);
-  }
-
-  @HostBinding('class.search-page')
-  get isSearchPage(): boolean {
-    return this.context() === 'search-page';
-  }
-
-  @HostBinding('class.focused')
-  get isFocused(): boolean {
-    return this.focused();
-  }
-
-  @HostBinding('class.filled')
-  get isFilled(): boolean {
-    return this.value().length > 0;
-  }
-
-  @HostBinding('class.disabled')
-  get hasDisabledState(): boolean {
-    return this.isDisabled();
-  }
-
-  @HostBinding('class.error')
-  get hasErrorState(): boolean {
-    return this.hasError();
   }
 }

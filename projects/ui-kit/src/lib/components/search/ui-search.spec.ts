@@ -177,4 +177,21 @@ describe('UISearch', () => {
     search.onClear();
     expect(fixture.componentInstance.control.value).toBe('');
   });
+
+  it('updates host classes when signals change under OnPush', () => {
+    const fixture = render(UISearch, { ariaLabel: 'Cerca' });
+    const host = fixture.nativeElement as HTMLElement;
+    const has = (name: string) => host.classList.contains(name);
+    expect(['search-page', 'filled', 'disabled', 'error'].some(has)).toBe(false);
+
+    fixture.componentInstance.value.set('Roma');
+    setInputs(fixture, { context: 'search-page', disabled: true, errorText: 'Errore' });
+    fixture.detectChanges();
+    expect(['search-page', 'filled', 'disabled', 'error'].every(has)).toBe(true);
+
+    fixture.componentInstance.value.set('');
+    setInputs(fixture, { context: 'entry', disabled: false, errorText: undefined });
+    fixture.detectChanges();
+    expect(['search-page', 'filled', 'disabled', 'error'].some(has)).toBe(false);
+  });
 });

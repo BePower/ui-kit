@@ -1000,6 +1000,63 @@ async function renderComponents({
     );
   }
 
+  const searchStates = [
+    { id: 'default', name: 'Default' },
+    { id: 'hover', name: 'Hover' },
+    { id: 'error', name: 'Error' },
+  ];
+  const searches = [];
+  for (const context of DATA.components.search.inputs.context.values) {
+    for (const state of searchStates) {
+      for (const focused of [false, true]) {
+        const node = master(
+          `search/${context}/${state.id}/${focused ? 'on' : 'off'}`,
+          `Context=${context}, State=${state.name}, Focus=${focused ? 'On' : 'Off'}`,
+        );
+        node.layoutMode = 'HORIZONTAL';
+        node.counterAxisAlignItems = 'CENTER';
+        node.itemSpacing = n['size-80'];
+        node.counterAxisSizingMode = 'FIXED';
+        node.resize(327, node.height);
+        const isError = state.id === 'error';
+
+        const field = frame(node, 'Field', 'HORIZONTAL');
+        fixed(field, 327, 42);
+        field.layoutGrow = 1;
+        field.primaryAxisAlignItems = 'MIN';
+        field.counterAxisAlignItems = 'CENTER';
+        field.paddingLeft = field.paddingRight = n['size-160'];
+        field.paddingTop = field.paddingBottom = n['size-80'];
+        field.itemSpacing = n['size-80'];
+        field.cornerRadius = n['size-80'];
+        field.strokeAlign = 'INSIDE';
+        field.strokeWeight = state.id === 'hover' || focused ? n['size-20'] : n['size-10'];
+        bindFill(field, isError ? 'color-error-lavender-blush' : 'color-grey-white');
+        bindStroke(field, isError ? 'color-error-allert-red' : 'color-grey-default-grey');
+
+        icon(field, 'Lens', 'lens', 'no-fill', 24);
+        const value = await text(field, 'Placeholder', 'Cerca', 'p-m');
+        value.layoutGrow = 1;
+        value.layoutAlign = 'STRETCH';
+        bindFill(value, isError ? 'color-error-ruby-red' : 'color-grey-default-grey-72');
+
+        const close = icon(node, 'Close', 'close', 'no-fill', 24);
+        close.visible = context === 'search-page';
+        searches.push(node);
+      }
+    }
+  }
+  const searchSet = register(
+    'search',
+    'UISearch',
+    searches,
+    'Context entry/search-page × State Default/Hover/Error × Focus Off/On dal riferimento Foundation. Filled, Disabled e il pulsante cancella (clearLabel) sono gestiti dal codice Angular e non hanno una variante Figma: filled mostra il testo al posto del placeholder, disabled usa grey-light-grey. Il pulsante chiudi è visibile solo in search-page.',
+  );
+  for (const node of searches) {
+    const field = child(node, 'Field', 'FRAME');
+    expose(searchSet, child(field, 'Placeholder', 'TEXT'), 'Placeholder', 'Cerca');
+  }
+
   const covered = new Set(['button', 'icon', ...library.map((item) => item.id)]);
   for (const id of Object.keys(DATA.components)) {
     if (!covered.has(id)) throw new Error(`Exported component has no Figma adapter: ${id}`);
