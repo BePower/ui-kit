@@ -656,11 +656,12 @@ test('catalog generation preserves master IDs, properties and external content o
     assert.ok(pictogramDocumentation.includes(expected), `documents guideline: ${expected}`);
   }
   const searchSet = tagged('components/search');
-  // 2 contexts × (Default, Hover, Error × Focus Off/On + Disabled Focus Off) = 14 variants.
-  assert.equal(searchSet.children.length, 14);
+  // 2 contexts × (Default, Hover, Error × Focus Off/On + Disabled Focus Off) + search-page Typing
+  // Focus Off/On = 16 variants.
+  assert.equal(searchSet.children.length, 16);
   assert.deepEqual(
     [...new Set(searchSet.children.map((node) => node.getPluginData('bepower-source')))].length,
-    14,
+    16,
   );
   for (const context of ['entry', 'search-page']) {
     assert.ok(tagged(`search/${context}/disabled/off`), `${context} has a Disabled variant`);
@@ -682,21 +683,25 @@ test('catalog generation preserves master IDs, properties and external content o
   assert.equal(ringOf(entryFocused).strokeWeight, 2);
   assert.equal(ringOf(entryFocused).x, -4);
   assert.equal(ringOf(entryFocused).cornerRadius, 12);
-  assert.equal(ringOf(searchPage).x, 4);
-  assert.equal(ringOf(searchPage).cornerRadius, 4);
-  // As in Foundation, the ring is a child of the variant root, absolute, at the Field's offset.
-  // The root height must hug the 42px Field: a taller root centers the Field below the ring.
-  for (const [node, offset, width] of [
-    [entryFocused, -4, 335],
-    [searchPage, 4, 287],
+  assert.equal(ringOf(searchPage).x, -4);
+  assert.equal(ringOf(searchPage).cornerRadius, 12);
+  // The ring is a child of the variant root, absolute, always 4px OUTSIDE the Field, and follows
+  // the Field width (STRETCH constraints, no fixed 351x50 / 335x34). The root height must hug the
+  // 42px Field: a taller root centers the Field below the ring.
+  for (const [node, width] of [
+    [entryFocused, 327 + 8],
+    [searchPage, 327 - 8 - 24 + 8],
   ]) {
     const ring = ringOf(node);
     assert.equal(ring.parent, node);
     assert.equal(ring.layoutPositioning, 'ABSOLUTE');
-    assert.equal(ring.x, offset);
-    assert.equal(ring.y, offset);
+    assert.equal(ring.x, -4);
+    assert.equal(ring.y, -4);
     assert.equal(ring.width, width);
-    assert.equal(ring.height, 42 - 2 * offset);
+    assert.equal(ring.height, 42 + 8);
+    assert.equal(ring.constraints.horizontal, 'STRETCH');
+    assert.equal(ring.constraints.vertical, 'STRETCH');
+    assert.equal(node.clipsContent, false);
     assert.equal(ring.strokeAlign, 'INSIDE');
     assert.equal(node.counterAxisSizingMode, 'AUTO');
     assert.equal(node.layoutMode, 'HORIZONTAL');
@@ -705,7 +710,45 @@ test('catalog generation preserves master IDs, properties and external content o
       1,
     );
   }
-  // Focus keeps the 1px border; only Hover thickens it.
+  // Close focus (search-page only): hidden ring outside the 42x42 hit area, bound to a property.
+  const closeRingOf = (node) =>
+    node.children.find((child) => child.getPluginData('bepower-role') === 'Close focus ring');
+  assert.equal(closeRingOf(searchEntry), undefined);
+  const closeRing = closeRingOf(searchPage);
+  assert.equal(closeRing.visible, false);
+  assert.equal(closeRing.layoutPositioning, 'ABSOLUTE');
+  assert.equal(closeRing.width, 50);
+  assert.equal(closeRing.strokeWeight, 2);
+  assert.equal(closeRing.constraints.horizontal, 'MAX');
+  assert.ok(closeRing.componentPropertyReferences.visible.startsWith('Close focus#'));
+  // Typing (search-page): typed text in Default Grey, caret and the clear icon inside the Field.
+  for (const focus of ['off', 'on']) {
+    const typing = tagged(`search/search-page/typing/${focus}`);
+    assert.ok(typing, `typing ${focus} variant`);
+    assert.equal(ringOf(typing).visible, focus === 'on');
+    const typingField = fieldOf(typing);
+    assert.equal(typingField.strokeWeight, 2);
+    const roles = typingField.children.map((item) => item.getPluginData('bepower-role'));
+    assert.deepEqual(roles, ['Lens', 'Search text', 'Clear search']);
+    assert.ok(!roles.includes('Placeholder'));
+    const searchText = typingField.children[1];
+    assert.deepEqual(
+      searchText.children.map((item) => item.getPluginData('bepower-role')),
+      ['Search page value', 'Text caret'],
+    );
+    assert.equal(searchText.children[0].characters, 'Via');
+    assert.equal(searchText.children[1].width, 1);
+    assert.equal(searchText.children[1].height, 16);
+    assert.ok(searchText.children[0].fills[0].boundVariables, 'typed text bound to a color');
+    assert.equal(typingField.children[2].width, 24);
+  }
+  assert.equal(tagged('search/entry/default/off').children.length, 3);
+  assert.ok(
+    Object.keys(searchSet.componentPropertyDefinitions).some((name) =>
+      name.startsWith('Search page value#'),
+    ),
+  );
+  // Focus keeps the 1px border; only Hover and Typing thicken it.
   assert.equal(fieldOf(entryFocused).strokeWeight, 1);
   assert.equal(fieldOf(tagged('search/entry/hover/off')).strokeWeight, 2);
   assert.equal(fieldOf(tagged('search/entry/disabled/off')).strokeWeight, 1);
@@ -1697,7 +1740,11 @@ test('search variants left with a fixed tall root by 490c22b are updated in plac
   await env.run();
   const tagged = (id) =>
     env.document.findOne((node) => node.getPluginData('bepower-source') === id);
-  const ids = ['search/entry/default/on', 'search/search-page/default/on'];
+  const ids = [
+    'search/entry/default/on',
+    'search/search-page/default/on',
+    'search/search-page/typing/on',
+  ];
   const before = ids.map((id) => {
     const node = tagged(id);
     node.counterAxisSizingMode = 'FIXED'; // legacy: fixed at the empty master's height
@@ -1707,8 +1754,17 @@ test('search variants left with a fixed tall root by 490c22b are updated in plac
   const rings = () =>
     env.document.findAll((node) => node.getPluginData('bepower-role') === 'Focus ring').length;
   const count = rings();
+  const roleCount = (role) =>
+    env.document.findAll((node) => node.getPluginData('bepower-role') === role).length;
+  const extras = ['Close focus ring', 'Clear search', 'Text caret'].map(roleCount);
+  assert.ok(extras.every((value) => value > 0));
   await env.run();
   assert.equal(rings(), count, 'rerun creates no second ring');
+  assert.deepEqual(
+    ['Close focus ring', 'Clear search', 'Text caret'].map(roleCount),
+    extras,
+    'rerun duplicates no close ring, clear icon or caret',
+  );
   ids.forEach((id, index) => {
     const node = tagged(id);
     assert.equal(node.id, before[index][0]);

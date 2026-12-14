@@ -62,8 +62,10 @@ Masters are already in use. Preserve master/set/slot/property identities:
   rings), not from the Angular API alone. Adding a state later inserts variants into the existing
   set; update counts and keep the rerun test (no new masters, no duplicated nodes).
 - Search reference (Foundation `EPZunrpuNi85EbwCWbQbSn`, set `4627:756`): focus keeps the 1px
-  border and adds a 2px ring sibling of the field (entry 4px outside r12, search-page 4px inside
-  r4); only hover/typing use a 2px border; Disabled exists for entry only.
+  border and adds a 2px ring sibling of the field, 4px outside r12 in both contexts (Figma draws
+  search-page 4px inside; the designer asked for outside) with STRETCH constraints so it follows
+  the field width; only hover/typing use a 2px border; Disabled exists for entry only. Typing
+  (search-page) has typed text in Default Grey, a 1x16 caret and the clear icon inside the field.
 
 ## Evidence and incidents
 

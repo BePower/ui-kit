@@ -54,7 +54,10 @@ let nextId = 0;
               [attr.aria-label]="clearLabel()"
               (click)="onClear()"
             >
-              <ui-icon name="close" fill="no-fill" size="16"></ui-icon>
+              <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false">
+                <circle class="clear-disc" cx="12" cy="12" r="9" />
+                <path class="clear-cross" d="M8.5 8.5l7 7m0-7l-7 7" />
+              </svg>
             </button>
           }
         </div>

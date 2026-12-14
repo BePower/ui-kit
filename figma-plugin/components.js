@@ -1005,10 +1005,13 @@ async function renderComponents({
     { id: 'hover', name: 'Hover' },
     { id: 'error', name: 'Error' },
     { id: 'disabled', name: 'Disabled' },
+    { id: 'typing', name: 'Typing' },
   ];
   const searches = [];
   for (const context of DATA.components.search.inputs.context.values) {
     for (const state of searchStates) {
+      // Typing exists only in search-page (Foundation: Typing Off/On).
+      if (state.id === 'typing' && context !== 'search-page') continue;
       for (const focused of [false, true]) {
         // A disabled field cannot take focus: Figma has no Disabled + Focus=On variant.
         if (state.id === 'disabled' && focused) continue;
@@ -1024,8 +1027,12 @@ async function renderComponents({
         // the height of the empty master (490c22b) made the root taller than the Field, the
         // centered Field drifted down and the Focus ring (absolute, root coordinates) sat above it.
         node.counterAxisSizingMode = 'AUTO';
+        // The rings sit outside the root bounds: they must not be clipped.
+        node.clipsContent = false;
         const isError = state.id === 'error';
         const isDisabled = state.id === 'disabled';
+        const isTyping = state.id === 'typing';
+        const isPage = context === 'search-page';
 
         const field = frame(node, 'Field', 'HORIZONTAL');
         fixed(field, 327, 42);
@@ -1037,8 +1044,8 @@ async function renderComponents({
         field.itemSpacing = n['size-80'];
         field.cornerRadius = n['size-80'];
         field.strokeAlign = 'INSIDE';
-        // Figma: only Hover thickens the border; Focus keeps 1px and adds the ring below.
-        field.strokeWeight = state.id === 'hover' ? n['size-20'] : n['size-10'];
+        // Figma: Hover and Typing thicken the border; Focus keeps 1px and adds the ring below.
+        field.strokeWeight = state.id === 'hover' || isTyping ? n['size-20'] : n['size-10'];
         bindFill(
           field,
           isError
@@ -1057,29 +1064,84 @@ async function renderComponents({
         );
 
         icon(field, 'Lens', 'lens', 'no-fill', 24);
-        const value = await text(field, 'Placeholder', 'Cerca', 'p-m');
-        value.layoutGrow = 1;
-        value.layoutAlign = 'STRETCH';
-        bindFill(value, isError ? 'color-error-ruby-red' : 'color-grey-default-grey-72');
+        if (isTyping) {
+          // Typing: text in Default Grey (not placeholder) + 1x16 caret, then the clear icon
+          // (filled disc with a white cross) inside the field, on the right.
+          const searchText = frame(field, 'Search text', 'HORIZONTAL');
+          searchText.layoutGrow = 1;
+          searchText.counterAxisAlignItems = 'CENTER';
+          const typed = await text(searchText, 'Search page value', 'Via', 'p-m');
+          bindFill(typed, 'color-grey-default-grey');
+          const caret = frame(searchText, 'Text caret');
+          fixed(caret, 1, 16);
+          bindFill(caret, 'color-grey-default-grey');
+          let clear = field.children.find(
+            (item) => item.getPluginData('bepower-role') === 'Clear search',
+          );
+          if (!clear) {
+            clear = figma.createNodeFromSvg(
+              '<svg width="24" height="24" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">' +
+                '<circle cx="12" cy="12" r="9" fill="#6C6C6C"/>' +
+                '<path d="M8.5 8.5l7 7m0-7l-7 7" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"/>' +
+                '</svg>',
+            );
+            clear.setPluginData('bepower-role', 'Clear search');
+            field.appendChild(clear);
+          }
+          clear.name = 'Clear search';
+          // Disc: Grey/Default Grey 72; cross: Grey/White (palette from the Angular component).
+          const [disc, cross] = clear.children;
+          if (disc) bindFill(disc, 'color-grey-default-grey-72');
+          if (cross) bindStroke(cross, 'color-grey-white');
+        } else {
+          const value = await text(field, 'Placeholder', 'Cerca', 'p-m');
+          value.layoutGrow = 1;
+          value.layoutAlign = 'STRETCH';
+          bindFill(value, isError ? 'color-error-ruby-red' : 'color-grey-default-grey-72');
+        }
 
         const close = icon(node, 'Close', 'close', 'no-fill', 24);
-        close.visible = context === 'search-page';
+        close.visible = isPage;
 
-        // Focus ring (Figma Focus=On): 2px, outside the field in entry, inset in search-page.
-        const isPage = context === 'search-page';
-        const focusRing = frame(node, 'Focus ring');
-        const ringInset = isPage ? n['size-40'] : -n['size-40'];
+        // Focus ring (Figma Focus=On): 2px, always OUTSIDE the Field, 4px from its edge, in both
+        // contexts (Figma draws the search-page ring 4px inside; the designer asked for outside).
+        // It is the Field plus 4px per side. STRETCH constraints keep those margins when the
+        // variant is resized, so it follows the Field width instead of a fixed 351x50 / 335x34.
+        // shortcut: the Field width is the root width minus the Close icon and gap; revisit when
+        // Close becomes the 42x42 hit area frame of Foundation.
+        const ringOffset = n['size-40'];
         const fieldWidth = isPage ? 327 - n['size-80'] - 24 : 327;
-        fixed(focusRing, fieldWidth - 2 * ringInset, 42 - 2 * ringInset);
+        const focusRing = frame(node, 'Focus ring');
+        fixed(focusRing, fieldWidth + 2 * ringOffset, 42 + 2 * ringOffset);
         focusRing.layoutMode = 'NONE';
         focusRing.layoutPositioning = 'ABSOLUTE';
-        focusRing.x = focusRing.y = ringInset;
-        focusRing.cornerRadius = isPage ? n['size-40'] : n['size-120'];
+        focusRing.x = focusRing.y = -ringOffset;
+        focusRing.constraints = { horizontal: 'STRETCH', vertical: 'STRETCH' };
+        focusRing.cornerRadius = n['size-80'] + ringOffset;
         focusRing.strokeAlign = 'INSIDE';
         focusRing.strokeWeight = n['size-20'];
         focusRing.fills = [];
         focusRing.visible = focused;
         bindStroke(focusRing, 'color-grey-default-grey');
+
+        if (isPage) {
+          // Focus of the close button (not modeled in Foundation): same ring, 4px outside the 42x42
+          // hit area, hidden by default and driven by the "Close focus" boolean property.
+          const hit = 42;
+          const closeRing = frame(node, 'Close focus ring');
+          fixed(closeRing, hit + 2 * ringOffset, hit + 2 * ringOffset);
+          closeRing.layoutMode = 'NONE';
+          closeRing.layoutPositioning = 'ABSOLUTE';
+          closeRing.x = 327 - 24 / 2 - (hit + 2 * ringOffset) / 2;
+          closeRing.y = -ringOffset;
+          closeRing.constraints = { horizontal: 'MAX', vertical: 'CENTER' };
+          closeRing.cornerRadius = n['size-40'] + ringOffset;
+          closeRing.strokeAlign = 'INSIDE';
+          closeRing.strokeWeight = n['size-20'];
+          closeRing.fills = [];
+          closeRing.visible = false;
+          bindStroke(closeRing, 'color-grey-default-grey');
+        }
         searches.push(node);
       }
     }
@@ -1088,11 +1150,20 @@ async function renderComponents({
     'search',
     'UISearch',
     searches,
-    'Context entry/search-page × State Default/Hover/Error/Disabled × Focus Off/On dal riferimento Foundation (Disabled solo Focus Off: un campo disabilitato non prende il focus; in Foundation esiste solo per entry, per search-page è derivato). Focus: bordo invariato più anello 2px Default Grey, esterno (offset 4px, radius 12px) in entry, interno (inset 4px, radius 4px) in search-page. Filled e il pulsante cancella (clearLabel) sono gestiti dal codice Angular e non hanno una variante Figma: filled mostra il testo al posto del placeholder. Il pulsante chiudi è visibile solo in search-page.',
+    'Context entry/search-page × State Default/Hover/Error/Disabled × Focus Off/On, più State Typing (solo search-page) dal riferimento Foundation (Disabled solo Focus Off: un campo disabilitato non prende il focus; in Foundation esiste solo per entry, per search-page è derivato). Focus: bordo invariato più anello 2px Default Grey sempre esterno al Field (offset 4px, radius 12px) in entrambi i contesti, con vincoli STRETCH: segue la larghezza del campo. Typing: testo Default Grey (proprietà Search page value), cursore 1x16 e icona cancella (disco pieno con X bianca) dentro il campo. Il focus del pulsante chiudi non è in Foundation: anello esterno nascosto, attivabile con la proprietà Close focus. Filled (entry) e il comportamento del pulsante cancella (clearLabel) sono gestiti dal codice Angular: filled mostra il testo al posto del placeholder. Il pulsante chiudi è visibile solo in search-page.',
   );
   for (const node of searches) {
     const field = child(node, 'Field', 'FRAME');
-    expose(searchSet, child(field, 'Placeholder', 'TEXT'), 'Placeholder', 'Cerca');
+    if (field.children.some((item) => item.getPluginData('bepower-role') === 'Search text')) {
+      const searchText = child(field, 'Search text', 'FRAME');
+      expose(searchSet, child(searchText, 'Search page value', 'TEXT'), 'Search page value', 'Via');
+    } else {
+      expose(searchSet, child(field, 'Placeholder', 'TEXT'), 'Placeholder', 'Cerca');
+    }
+    const closeRing = node.children.find(
+      (item) => item.getPluginData('bepower-role') === 'Close focus ring',
+    );
+    if (closeRing) exposeProperty(searchSet, closeRing, 'Close focus', 'BOOLEAN', false, 'visible');
   }
 
   const covered = new Set(['button', 'icon', ...library.map((item) => item.id)]);

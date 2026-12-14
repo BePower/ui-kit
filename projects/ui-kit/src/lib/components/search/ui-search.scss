@@ -95,8 +95,21 @@ button {
   inline-size: 2.625rem;
 }
 
+// Keyboard focus on the clear and close buttons: same 2px ring and 2px gap as the field, outside.
 button:focus-visible {
   outline: sizes.$size-20 solid colors.$color-grey-default-grey;
+  outline-offset: sizes.$size-20;
+}
+
+.clear-disc {
+  fill: colors.$color-grey-default-grey-72;
+}
+
+.clear-cross {
+  fill: none;
+  stroke: colors.$color-grey-white;
+  stroke-linecap: round;
+  stroke-width: 2;
 }
 
 .message {
@@ -111,15 +124,11 @@ button:focus-visible {
   border-width: sizes.$size-20;
 }
 
-// Focus ring (Figma Focus=On): 2px ring, 4px outside the field in entry (2px gap, radius 12px)
-// and 4px inside the field in search page (radius 4px).
+// Focus ring (Figma Focus=On): 2px ring, always outside the field, in both contexts: 2px gap,
+// 4px from the border, radius 12px. It follows the field width because it is the field's outline.
 .control:has(input:focus) {
   outline: sizes.$size-20 solid colors.$color-grey-default-grey;
   outline-offset: sizes.$size-20;
-}
-
-:host(.search-page) .control:has(input:focus) {
-  outline-offset: calc(-1 * #{sizes.$size-60});
 }
 
 :host(.error) .control {

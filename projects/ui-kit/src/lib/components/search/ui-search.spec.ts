@@ -114,6 +114,49 @@ describe('UISearch', () => {
     expect(shadow(fixture).querySelector('.close')).toBeNull();
   });
 
+  it('shows the clear button inside the field in search-page while typing, and keeps text in the input', () => {
+    const fixture = render(UISearch, {
+      ariaLabel: 'Cerca',
+      context: 'search-page',
+      clearLabel: 'Cancella',
+      closeLabel: 'Chiudi',
+    });
+    const root = shadow(fixture);
+    expect(root.querySelector('.clear')).toBeNull();
+
+    const input = type(root, 'Via');
+    fixture.detectChanges();
+    const clear = root.querySelector<HTMLButtonElement>('.clear')!;
+    expect(fixture.nativeElement.classList.contains('filled')).toBe(true);
+    expect(root.querySelector('.control')!.contains(clear)).toBe(true);
+    expect(root.querySelector('.control')!.contains(root.querySelector('.close'))).toBe(false);
+    expect(clear.querySelector('.clear-disc')).not.toBeNull();
+    expect(clear.querySelector('.clear-cross')).not.toBeNull();
+    expect(input.value).toBe('Via');
+
+    clear.click();
+    fixture.detectChanges();
+    expect(input.value).toBe('');
+    expect(root.querySelector('.clear')).toBeNull();
+  });
+
+  it('lets the close and clear buttons take keyboard focus', () => {
+    const fixture = render(UISearch, {
+      ariaLabel: 'Cerca',
+      context: 'search-page',
+      clearLabel: 'Cancella',
+      closeLabel: 'Chiudi',
+      value: 'Via',
+    });
+    const root = shadow(fixture);
+    for (const selector of ['.close', '.clear']) {
+      const button = root.querySelector<HTMLButtonElement>(selector)!;
+      expect(button.tabIndex).toBe(0);
+      button.focus();
+      expect(root.activeElement).toBe(button);
+    }
+  });
+
   it('exposes error text as a linked alert and invalid state', () => {
     const fixture = render(UISearch, { ariaLabel: 'Cerca', errorText: 'Località non valida' });
     const root = shadow(fixture);

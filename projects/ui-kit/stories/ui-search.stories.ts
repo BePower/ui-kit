@@ -55,7 +55,7 @@ export const Disabled: Story = { args: { disabled: true } };
 
 export const DisabledWithValue: Story = { args: { disabled: true, value: 'Milano' } };
 
-// Focus=On: moves focus into the field so the 2px ring (outside in entry, inset in search page) shows.
+// Focus=On: moves focus into the field so the 2px ring shows, outside the field in both contexts.
 const focusField: Story['play'] = ({ canvasElement }) => {
   canvasElement.querySelector('ui-search')?.shadowRoot?.querySelector('input')?.focus();
 };
@@ -68,4 +68,19 @@ export const SearchPageDisabled: Story = { args: { context: 'search-page', disab
 
 export const SearchPage: Story = { args: { context: 'search-page' } };
 
-export const SearchPageTyping: Story = { args: { context: 'search-page', value: 'Via' } };
+// Typing: text in Default Grey, caret, and the clear button (filled disc with a white cross) inside the field.
+export const SearchPageTyping: Story = {
+  args: { context: 'search-page', value: 'Via' },
+  play: focusField,
+};
+
+// Keyboard focus on the close button: 2px ring outside the button, as on the field.
+export const SearchPageCloseFocused: Story = {
+  args: { context: 'search-page' },
+  play: ({ canvasElement }) => {
+    canvasElement
+      .querySelector('ui-search')
+      ?.shadowRoot?.querySelector<HTMLButtonElement>('.close')
+      ?.focus();
+  },
+};
