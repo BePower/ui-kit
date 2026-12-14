@@ -81,12 +81,16 @@ Clearing returns focus to the input.
 ## Notes
 
 - Visual states follow Figma "Search" (Foundation, node `4621:356`):
-  - Hover (entry) and typing (search page, text present): 2px border.
+  - Pressing (entry, while the field is pressed): same as Default (1px border), only the fill turns
+    `background-grey`. There is no hover state in either context.
+  - Typing exists only in search page (text present): 2px border. The caret is the native one of the
+    input; the component never draws a fake caret or adds a `|` to the value.
   - Focus keeps the border width and adds a 2px `grey-default-grey` ring, always outside the field
     in both contexts (4px out, 2px gap, radius 12px). It is the field's outline, so it follows the
     field width.
-  - The close and clear buttons show the same 2px ring, 2px outside, on keyboard focus
-    (`:focus-visible`).
+  - The clear button shows the same 2px ring, 2px outside, on keyboard focus (`:focus-visible`).
+    The close button is a 42x42 tappable area and its ring is that same 42x42 box (2px, inside the
+    box edge, radius 8px).
   - Typing (search page, text present): text in `grey-default-grey`, caret, and the clear button
     inside the field on the right (filled `grey-default-grey-72` disc with a white cross).
   - Error uses the error tokens (`error-lavender-blush` fill, `error-allert-red` border).

@@ -126,8 +126,16 @@ async function run() {
     page.setPluginData(key, 'pilot-page');
   }
   await figma.setCurrentPageAsync(page);
-  function component(id, name) {
+  function component(id, name, legacyId) {
     let node = managed.get(`COMPONENT:${id}`);
+    // A renamed state keeps its node: re-key the master found under its previous source id.
+    const legacy = !node && legacyId ? managed.get(`COMPONENT:${legacyId}`) : undefined;
+    if (legacy) {
+      managed.delete(`COMPONENT:${legacyId}`);
+      managed.set(`COMPONENT:${id}`, legacy);
+      legacy.setPluginData(key, id);
+      node = legacy;
+    }
     if (!node) {
       node = figma.createComponent();
       page.appendChild(node);

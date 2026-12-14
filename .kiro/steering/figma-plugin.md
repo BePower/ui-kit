@@ -61,11 +61,16 @@ Masters are already in use. Preserve master/set/slot/property identities:
 - Build the adapter from the real Figma set (axes, variant list, overlay nodes such as focus
   rings), not from the Angular API alone. Adding a state later inserts variants into the existing
   set; update counts and keep the rerun test (no new masters, no duplicated nodes).
-- Search reference (Foundation `EPZunrpuNi85EbwCWbQbSn`, set `4627:756`): focus keeps the 1px
-  border and adds a 2px ring sibling of the field, 4px outside r12 in both contexts (Figma draws
-  search-page 4px inside; the designer asked for outside) with STRETCH constraints so it follows
-  the field width; only hover/typing use a 2px border; Disabled exists for entry only. Typing
-  (search-page) has typed text in Default Grey, a 1x16 caret and the clear icon inside the field.
+- Search reference (Foundation `EPZunrpuNi85EbwCWbQbSn`, set `4627:756`): axes `Context`, `State`,
+  `Field focus` (renamed from `Focus`, in place). Field focus keeps the 1px border and adds a 2px
+  ring sibling of the field, 4px outside r12 in both contexts (Figma draws search-page 4px inside;
+  the designer asked for outside) with STRETCH constraints. No Hover anywhere: entry has `Pressing`
+  (as Default, only the fill turns Background/Grey); only Typing (search-page only) uses a 2px
+  border. Disabled exists for entry only. Typing has typed text in Default Grey, a 1x16 caret (a
+  static drawing; Angular uses the native caret) and the clear icon inside the field. The search-page
+  row is responsive (field FILL, "Close search" fixed 42x42 with the 24 icon centered); the Close
+  focus ring is that 42x42 box. A renamed state is migrated in place through `component(id, name,
+legacyId)`; a removed state is deleted only when `getInstancesAsync()` is empty.
 
 ## Evidence and incidents
 

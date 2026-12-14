@@ -45,6 +45,14 @@ type Story = StoryObj<UISearch>;
 
 export const Entry: Story = {};
 
+// Pressing (entry): press and hold the field. Same as Default, only the fill turns Background/Grey.
+// It is the :active state, so it cannot be frozen in a static story. There is no hover state.
+export const Pressing: Story = {
+  parameters: {
+    docs: { description: { story: 'Press and hold the field to see the Pressing fill.' } },
+  },
+};
+
 export const Filled: Story = { args: { value: 'Milano' } };
 
 export const Error: Story = {
@@ -74,7 +82,7 @@ export const SearchPageTyping: Story = {
   play: focusField,
 };
 
-// Keyboard focus on the close button: 2px ring outside the button, as on the field.
+// Keyboard focus on the close button: 2px ring on the 42x42 tappable area itself.
 export const SearchPageCloseFocused: Story = {
   args: { context: 'search-page' },
   play: ({ canvasElement }) => {

@@ -95,10 +95,16 @@ button {
   inline-size: 2.625rem;
 }
 
-// Keyboard focus on the clear and close buttons: same 2px ring and 2px gap as the field, outside.
+// Keyboard focus on the clear button: same 2px ring and 2px gap as the field, outside.
 button:focus-visible {
   outline: sizes.$size-20 solid colors.$color-grey-default-grey;
   outline-offset: sizes.$size-20;
+}
+
+// Close button: the ring is the 42x42 tappable area itself (outer edge = button box), not outside it.
+.close:focus-visible {
+  border-radius: sizes.$size-80;
+  outline-offset: -#{sizes.$size-20};
 }
 
 .clear-disc {
@@ -117,9 +123,13 @@ button:focus-visible {
   color: colors.$color-error-ruby-red;
 }
 
-// Thicker border: Figma State=Hover (entry) and State=Typing (search page, text present).
-// Focus does NOT change the border width: it only adds the ring below.
-.control:hover,
+// Pressing (entry only, not disabled or error): same as Default, only the fill changes. No hover.
+:host(:not(.search-page, .disabled, .error)) .control:active {
+  background: colors.$color-background-grey;
+}
+
+// Typing exists only in search-page (text present): thicker border. Focus does NOT change the border
+// width: it only adds the ring below. The caret is the native one of the input, never drawn here.
 :host(.search-page.filled) .control {
   border-width: sizes.$size-20;
 }
@@ -141,8 +151,7 @@ button:focus-visible {
   color: colors.$color-error-ruby-red;
 }
 
-:host(.disabled) .control,
-:host(.disabled) .control:hover {
+:host(.disabled) .control {
   background: colors.$color-grey-light-grey;
   border-color: colors.$color-grey-default-grey-72;
   border-width: sizes.$size-10;

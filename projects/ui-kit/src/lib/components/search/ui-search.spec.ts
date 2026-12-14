@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
@@ -18,6 +19,8 @@ function type(root: ShadowRoot, text: string): HTMLInputElement {
   input.dispatchEvent(new Event('input'));
   return input;
 }
+
+const scss = readFileSync('projects/ui-kit/src/lib/components/search/ui-search.scss', 'utf8');
 
 describe('UISearch', () => {
   it('renders a named native search input with placeholder', () => {
@@ -138,6 +141,34 @@ describe('UISearch', () => {
     fixture.detectChanges();
     expect(input.value).toBe('');
     expect(root.querySelector('.clear')).toBeNull();
+  });
+
+  it('uses the native caret while typing: no fake caret or "|" in the value or DOM', () => {
+    const fixture = render(UISearch, {
+      ariaLabel: 'Cerca',
+      context: 'search-page',
+      clearLabel: 'Cancella',
+      closeLabel: 'Chiudi',
+    });
+    const root = shadow(fixture);
+    const input = type(root, 'Via');
+    fixture.detectChanges();
+    expect(input.value).toBe('Via');
+    expect(input.value).not.toContain('|');
+    expect(fixture.componentInstance.value()).not.toContain('|');
+    expect(root.textContent).not.toContain('|');
+    expect(root.querySelector('.caret, [class*="caret"]')).toBeNull();
+    expect(root.querySelector('input')!.type).toBe('search');
+  });
+
+  it('sizes the close button 42x42 and draws its focus ring on that same box', () => {
+    expect(scss).toMatch(/\.close\s*\{[^}]*block-size:\s*2\.625rem;[^}]*inline-size:\s*2\.625rem;/);
+    expect(scss).toMatch(/\.close:focus-visible\s*\{[^}]*outline-offset:\s*-/);
+  });
+
+  it('has no hover style and an entry-only pressing fill', () => {
+    expect(scss).not.toContain(':hover');
+    expect(scss).toMatch(/:not\(\.search-page[^)]*\)\) \.control:active\s*\{[^}]*background-grey/);
   });
 
   it('lets the close and clear buttons take keyboard focus', () => {
