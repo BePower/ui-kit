@@ -161,9 +161,31 @@ describe('UISearch', () => {
     expect(root.querySelector('input')!.type).toBe('search');
   });
 
-  it('sizes the close button 42x42 and draws its focus ring on that same box', () => {
+  it('sizes the tappable areas (close 42x42, clear 24x24) and keeps the 24 icons centered', () => {
     expect(scss).toMatch(/\.close\s*\{[^}]*block-size:\s*2\.625rem;[^}]*inline-size:\s*2\.625rem;/);
-    expect(scss).toMatch(/\.close:focus-visible\s*\{[^}]*outline-offset:\s*-/);
+    expect(scss).toMatch(
+      /\.clear\s*\{[^}]*block-size:\s*sizes\.\$size-240;[^}]*inline-size:\s*sizes\.\$size-240;/,
+    );
+    expect(scss).toMatch(/button\s*\{[^}]*display:\s*inline-flex;[^}]*justify-content:\s*center;/);
+    const fixture = render(UISearch, {
+      ariaLabel: 'Cerca',
+      context: 'search-page',
+      closeLabel: 'Chiudi',
+      clearLabel: 'Cancella',
+      value: 'Via',
+    });
+    const root = shadow(fixture);
+    expect(root.querySelector('.close ui-icon')!.getAttribute('size')).toBe('24');
+    expect(root.querySelector('.clear svg')!.getAttribute('width')).toBe('24');
+  });
+
+  it('draws the focus ring outside the tappable area, 2px per side (close 46x46, clear 28x28)', () => {
+    // outline-offset 0 starts the 2px outline at the box edge: its outer edge is 2px outside.
+    expect(scss).toMatch(
+      /button:focus-visible\s*\{[^}]*outline:\s*sizes\.\$size-20 solid[^}]*outline-offset:\s*0;/,
+    );
+    expect(scss).not.toMatch(/\.close:focus-visible\s*\{[^}]*outline-offset/);
+    expect(scss).not.toMatch(/outline-offset:\s*-/);
   });
 
   it('has no hover style and an entry-only pressing fill', () => {

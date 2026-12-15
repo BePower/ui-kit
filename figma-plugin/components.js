@@ -1041,6 +1041,7 @@ async function renderComponents({
         const isTyping = state.id === 'typing';
         const isPage = context === 'search-page';
 
+        const focusGap = n['size-20']; // Focus rule: ring sticks out 2px per side of the tappable area.
         const closeSize = 42; // Foundation "Close search" tappable area (icon 24 centered).
         const field = frame(node, 'Field', 'HORIZONTAL');
         // Initial size only: the Field is FILL (layoutGrow) in the row, 42 high.
@@ -1105,6 +1106,22 @@ async function renderComponents({
           const [disc, cross] = clear.children;
           if (disc) bindFill(disc, 'color-grey-default-grey-72');
           if (cross) bindStroke(cross, 'color-grey-white');
+          // Focus of the clear button (not modeled in Foundation). Rule: the ring is OUTSIDE the
+          // tappable area (the 24x24 "Clear search" node) and sticks out 2px per side: 28x28 at
+          // -2,-2, 2px stroke. Absolute child, hidden by default, driven by "Clear focus".
+          clear.clipsContent = false;
+          const clearRing = frame(clear, 'Clear focus ring');
+          fixed(clearRing, 24 + 2 * focusGap, 24 + 2 * focusGap);
+          clearRing.layoutMode = 'NONE';
+          clearRing.layoutPositioning = 'ABSOLUTE';
+          clearRing.x = clearRing.y = -focusGap;
+          clearRing.constraints = { horizontal: 'STRETCH', vertical: 'STRETCH' };
+          clearRing.cornerRadius = n['size-40'] + focusGap;
+          clearRing.strokeAlign = 'INSIDE';
+          clearRing.strokeWeight = n['size-20'];
+          clearRing.fills = [];
+          clearRing.visible = false;
+          bindStroke(clearRing, 'color-grey-default-grey');
         } else {
           const value = await text(field, 'Placeholder', 'Cerca', 'p-m');
           value.layoutGrow = 1;
@@ -1149,16 +1166,17 @@ async function renderComponents({
         bindStroke(focusRing, 'color-grey-default-grey');
 
         if (isPage) {
-          // Focus of the close button (not modeled in Foundation): the ring IS the 42x42 box of
-          // Close search (same size, inside it, absolute, STRETCH), hidden by default and driven
-          // by the "Close focus" boolean property.
+          // Focus of the close button (not modeled in Foundation). Rule: the ring is OUTSIDE the
+          // tappable area (the 42x42 "Close search" box) and sticks out 2px per side: 46x46 at
+          // -2,-2, 2px stroke (INSIDE the 46x46 frame, so its outer edge is 2px from the box).
+          // Absolute, STRETCH, hidden by default, driven by the "Close focus" boolean property.
           const closeRing = frame(closeBox, 'Close focus ring');
-          fixed(closeRing, closeSize, closeSize);
+          fixed(closeRing, closeSize + 2 * focusGap, closeSize + 2 * focusGap);
           closeRing.layoutMode = 'NONE';
           closeRing.layoutPositioning = 'ABSOLUTE';
-          closeRing.x = closeRing.y = 0;
+          closeRing.x = closeRing.y = -focusGap;
           closeRing.constraints = { horizontal: 'STRETCH', vertical: 'STRETCH' };
-          closeRing.cornerRadius = n['size-80'];
+          closeRing.cornerRadius = n['size-80'] + focusGap;
           closeRing.strokeAlign = 'INSIDE';
           closeRing.strokeWeight = n['size-20'];
           closeRing.fills = [];
@@ -1173,7 +1191,7 @@ async function renderComponents({
     'search',
     'UISearch',
     searches,
-    'Context entry/search-page × State Default/Error/Disabled × Field focus Off/On, più State Pressing (solo entry: come Default, cambia solo il fill del campo in Background Grey) e State Typing (solo search-page) dal riferimento Foundation. Nessuno stato Hover. Disabled solo Field focus Off: un campo disabilitato non prende il focus; in Foundation esiste solo per entry, per search-page è derivato. Riga responsive: il campo riempie la larghezza, Close search resta 42x42. Field focus: bordo invariato più anello 2px Default Grey sempre esterno al campo (offset 4px, radius 12px) in entrambi i contesti, con vincoli STRETCH: segue la larghezza del campo. Typing: testo Default Grey (proprietà Search page value), cursore 1x16 (solo rappresentazione: in Angular è il cursore nativo dell’input) e icona cancella (disco pieno con X bianca) dentro il campo. Il focus del pulsante chiudi non è in Foundation: anello 42x42 coincidente con Close search, nascosto, attivabile con la proprietà Close focus. Filled (entry) e il comportamento del pulsante cancella (clearLabel) sono gestiti dal codice Angular: filled mostra il testo al posto del placeholder. Il pulsante chiudi è visibile solo in search-page.',
+    'Context entry/search-page × State Default/Error/Disabled × Field focus Off/On, più State Pressing (solo entry: come Default, cambia solo il fill del campo in Background Grey) e State Typing (solo search-page) dal riferimento Foundation. Nessuno stato Hover. Disabled solo Field focus Off: un campo disabilitato non prende il focus; in Foundation esiste solo per entry, per search-page è derivato. Riga responsive: il campo riempie la larghezza, Close search resta 42x42. Field focus: bordo invariato più anello 2px Default Grey sempre esterno al campo (offset 4px, radius 12px) in entrambi i contesti, con vincoli STRETCH: segue la larghezza del campo. Typing: testo Default Grey (proprietà Search page value), cursore 1x16 (solo rappresentazione: in Angular è il cursore nativo dell’input) e icona cancella (disco pieno con X bianca) dentro il campo. Regola focus: anello sempre esterno all’area tappabile, 2px per lato. Il focus di chiudi e cancella non è in Foundation: Close focus ring 46x46 a -2,-2 attorno a Close search 42x42, Clear focus ring 28x28 a -2,-2 attorno a Clear search 24x24 (solo Typing), tratto 2px, nascosti, attivabili con le proprietà Close focus e Clear focus. Filled (entry) e il comportamento del pulsante cancella (clearLabel) sono gestiti dal codice Angular: filled mostra il testo al posto del placeholder. Il pulsante chiudi è visibile solo in search-page.',
   );
   // search-page has no Hover state any more. Remove its old variants only when nothing uses them;
   // a variant with instances stays (renamed to the new axis) so no instance is broken.
@@ -1194,6 +1212,10 @@ async function renderComponents({
       .findAll((item) => item.getPluginData('bepower-role') === 'Close focus ring')
       .at(0);
     if (closeRing) exposeProperty(searchSet, closeRing, 'Close focus', 'BOOLEAN', false, 'visible');
+    const clearRing = node
+      .findAll((item) => item.getPluginData('bepower-role') === 'Clear focus ring')
+      .at(0);
+    if (clearRing) exposeProperty(searchSet, clearRing, 'Clear focus', 'BOOLEAN', false, 'visible');
   }
 
   const covered = new Set(['button', 'icon', ...library.map((item) => item.id)]);

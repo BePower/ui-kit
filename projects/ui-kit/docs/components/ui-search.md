@@ -88,9 +88,10 @@ Clearing returns focus to the input.
   - Focus keeps the border width and adds a 2px `grey-default-grey` ring, always outside the field
     in both contexts (4px out, 2px gap, radius 12px). It is the field's outline, so it follows the
     field width.
-  - The clear button shows the same 2px ring, 2px outside, on keyboard focus (`:focus-visible`).
-    The close button is a 42x42 tappable area and its ring is that same 42x42 box (2px, inside the
-    box edge, radius 8px).
+  - Focus rule for buttons: the ring is a 2px outline OUTSIDE the tappable area and sticks out 2px
+    per side (`outline: 2px`, `outline-offset: 0`: the outline starts at the box edge).
+    - Close: 42x42 tappable area, icon 24 centered, ring 46x46 (radius 8px box).
+    - Clear: 24x24 tappable area (size of the Figma "Clear search" node), icon 24, ring 28x28.
   - Typing (search page, text present): text in `grey-default-grey`, caret, and the clear button
     inside the field on the right (filled `grey-default-grey-72` disc with a white cross).
   - Error uses the error tokens (`error-lavender-blush` fill, `error-allert-red` border).

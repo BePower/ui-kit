@@ -61,6 +61,11 @@ Masters are already in use. Preserve master/set/slot/property identities:
 - Build the adapter from the real Figma set (axes, variant list, overlay nodes such as focus
   rings), not from the Angular API alone. Adding a state later inserts variants into the existing
   set; update counts and keep the rerun test (no new masters, no duplicated nodes).
+- Focus rule (designer): a focus state is always an OUTER ring, 2px stroke, sticking out 2px per
+  side of the tappable area (ring = area + 4, at -2,-2, absolute, hidden by default, bound to a
+  boolean property such as `Close focus`/`Clear focus`). In Angular: `outline: 2px solid;
+outline-offset: 0` on `:focus-visible` of the tappable element. The Search Field focus ring (4px
+  out) predates the rule and is unchanged.
 - Search reference (Foundation `EPZunrpuNi85EbwCWbQbSn`, set `4627:756`): axes `Context`, `State`,
   `Field focus` (renamed from `Focus`, in place). Field focus keeps the 1px border and adds a 2px
   ring sibling of the field, 4px outside r12 in both contexts (Figma draws search-page 4px inside;
@@ -69,7 +74,8 @@ Masters are already in use. Preserve master/set/slot/property identities:
   border. Disabled exists for entry only. Typing has typed text in Default Grey, a 1x16 caret (a
   static drawing; Angular uses the native caret) and the clear icon inside the field. The search-page
   row is responsive (field FILL, "Close search" fixed 42x42 with the 24 icon centered); the Close
-  focus ring is that 42x42 box. A renamed state is migrated in place through `component(id, name,
+  focus ring is 46x46 at -2,-2 around that 42x42 box; Clear focus ring (Typing) is 28x28 around the
+  24x24 "Clear search" node. A renamed state is migrated in place through `component(id, name,
 legacyId)`; a removed state is deleted only when `getInstancesAsync()` is empty.
 
 ## Evidence and incidents

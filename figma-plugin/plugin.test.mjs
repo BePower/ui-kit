@@ -758,10 +758,14 @@ test('catalog generation preserves master IDs, properties and external content o
   assert.equal(closeRing.visible, false);
   assert.equal(closeRing.layoutPositioning, 'ABSOLUTE');
   assert.equal(closeRing.parent, closeBoxOf(searchPage));
-  assert.equal(closeRing.width, 42);
-  assert.equal(closeRing.height, 42);
-  assert.equal(closeRing.x, 0);
-  assert.equal(closeRing.y, 0);
+  // Focus rule: ring OUTSIDE the 42x42 tappable area, 2px per side -> 46x46 at -2,-2.
+  assert.equal(closeBoxOf(searchPage).width, 42);
+  assert.equal(closeBoxOf(searchPage).height, 42);
+  assert.equal(closeBoxOf(searchPage).clipsContent, false);
+  assert.equal(closeRing.width, 46);
+  assert.equal(closeRing.height, 46);
+  assert.equal(closeRing.x, -2);
+  assert.equal(closeRing.y, -2);
   assert.equal(closeRing.strokeWeight, 2);
   assert.equal(closeRing.constraints.horizontal, 'STRETCH');
   assert.ok(closeRing.componentPropertyReferences.visible.startsWith('Close focus#'));
@@ -785,6 +789,22 @@ test('catalog generation preserves master IDs, properties and external content o
     assert.equal(searchText.children[1].height, 16);
     assert.ok(searchText.children[0].fills[0].boundVariables, 'typed text bound to a color');
     assert.equal(typingField.children[2].width, 24);
+    // Clear focus: ring OUTSIDE the 24x24 area, 2px per side -> 28x28 at -2,-2, hidden by default.
+    const clearArea = typingField.children[2];
+    const clearRing = clearArea.children.find(
+      (item) => item.getPluginData('bepower-role') === 'Clear focus ring',
+    );
+    assert.ok(clearRing, 'clear focus ring');
+    assert.equal(clearArea.height, 24);
+    assert.equal(clearArea.clipsContent, false);
+    assert.equal(clearRing.layoutPositioning, 'ABSOLUTE');
+    assert.equal(clearRing.width, 28);
+    assert.equal(clearRing.height, 28);
+    assert.equal(clearRing.x, -2);
+    assert.equal(clearRing.y, -2);
+    assert.equal(clearRing.strokeWeight, 2);
+    assert.equal(clearRing.visible, false);
+    assert.ok(clearRing.componentPropertyReferences.visible.startsWith('Clear focus#'));
   }
   assert.equal(tagged('search/entry/default/off').children.length, 3);
   assert.ok(
@@ -1809,12 +1829,14 @@ test('search variants left with a fixed tall root by 490c22b are updated in plac
   const count = rings();
   const roleCount = (role) =>
     env.document.findAll((node) => node.getPluginData('bepower-role') === role).length;
-  const extras = ['Close focus ring', 'Clear search', 'Text caret'].map(roleCount);
+  const extras = ['Close focus ring', 'Clear search', 'Clear focus ring', 'Text caret'].map(
+    roleCount,
+  );
   assert.ok(extras.every((value) => value > 0));
   await env.run();
   assert.equal(rings(), count, 'rerun creates no second ring');
   assert.deepEqual(
-    ['Close focus ring', 'Clear search', 'Text caret'].map(roleCount),
+    ['Close focus ring', 'Clear search', 'Clear focus ring', 'Text caret'].map(roleCount),
     extras,
     'rerun duplicates no close ring, clear icon or caret',
   );
@@ -1912,4 +1934,54 @@ test('search state from c278761 migrates in place: Hover -> Pressing, Focus -> F
     'Close icon and ring moved into Close search with the same ids',
   );
   assert.equal(newBox.width, 42);
+});
+
+test('search from 009985b: close ring grows to 46x46 in place and the clear ring is added once', async () => {
+  const env = environment();
+  await env.run();
+  const byRole = (role) =>
+    env.document.findAll((node) => node.getPluginData('bepower-role') === role);
+  const set = env.document.findOne(
+    (node) => node.getPluginData('bepower-source') === 'components/search',
+  );
+  // Rebuild the 009985b shape: close ring 42x42 at 0,0 (coincident), no clear ring.
+  const closeIds = byRole('Close focus ring').map((node) => node.id);
+  for (const ring of byRole('Close focus ring')) {
+    ring.resize(42, 42);
+    ring.x = ring.y = 0;
+  }
+  for (const ring of byRole('Clear focus ring')) ring.remove();
+  const masters = env.document.findAll((node) =>
+    node.getPluginData('bepower-source').startsWith('search/'),
+  ).length;
+  const properties = Object.keys(set.componentPropertyDefinitions).length;
+  assert.equal(byRole('Clear focus ring').length, 0);
+
+  await env.run();
+  await env.run();
+
+  assert.deepEqual(
+    byRole('Close focus ring').map((node) => node.id),
+    closeIds,
+    'same close ring nodes',
+  );
+  for (const ring of byRole('Close focus ring')) {
+    assert.deepEqual([ring.width, ring.height, ring.x, ring.y], [46, 46, -2, -2]);
+  }
+  assert.equal(byRole('Clear focus ring').length, 2, 'one clear ring per Typing variant');
+  assert.equal(
+    env.document.findAll((node) => node.getPluginData('bepower-source').startsWith('search/'))
+      .length,
+    masters,
+    'no new masters',
+  );
+  const names = Object.keys(set.componentPropertyDefinitions);
+  assert.equal(names.length, properties, 'rerun adds no property');
+  assert.equal(names.filter((name) => name.startsWith('Clear focus#')).length, 1);
+  assert.equal(names.filter((name) => name.startsWith('Close focus#')).length, 1);
+  assert.equal(
+    set.componentPropertyDefinitions[names.find((name) => name.startsWith('Clear focus#'))]
+      .defaultValue,
+    false,
+  );
 });
