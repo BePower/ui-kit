@@ -37,6 +37,24 @@ function environment({ nativeSlots = true } = {}) {
       if (!nativeSlots && type === 'COMPONENT') this.createSlot = undefined;
       this.fills = type === 'VECTOR' ? [{ type: 'SOLID', color: { r: 1, g: 0, b: 0 } }] : [];
     }
+    get layoutMode() {
+      return this._layoutMode ?? (['FRAME', 'COMPONENT'].includes(this.type) ? 'NONE' : undefined);
+    }
+    set layoutMode(value) {
+      this._layoutMode = value;
+    }
+    get layoutPositioning() {
+      return this._layoutPositioning ?? 'AUTO';
+    }
+    set layoutPositioning(value) {
+      // Real Figma API restriction (build 40a1430c246f failed on it).
+      if (value === 'ABSOLUTE' && (!this.parent?.layoutMode || this.parent.layoutMode === 'NONE')) {
+        throw new Error(
+          'in set_layoutPositioning: Can only set layoutPositioning = ABSOLUTE if the parent node has layoutMode !== NONE',
+        );
+      }
+      this._layoutPositioning = value;
+    }
     get minWidth() {
       return this._minWidth ?? null;
     }
@@ -797,7 +815,9 @@ test('catalog generation preserves master IDs, properties and external content o
     assert.ok(clearRing, 'clear focus ring');
     assert.equal(clearArea.height, 24);
     assert.equal(clearArea.clipsContent, false);
-    assert.equal(clearRing.layoutPositioning, 'ABSOLUTE');
+    // The clear icon (from SVG) has no auto layout: Figma rejects ABSOLUTE there; x/y place the ring.
+    assert.equal(clearArea.layoutMode, 'NONE');
+    assert.equal(clearRing.layoutPositioning, 'AUTO');
     assert.equal(clearRing.width, 28);
     assert.equal(clearRing.height, 28);
     assert.equal(clearRing.x, -2);
@@ -1984,4 +2004,84 @@ test('search from 009985b: close ring grows to 46x46 in place and the clear ring
       .defaultValue,
     false,
   );
+});
+
+test('the test double rejects layoutPositioning ABSOLUTE under a parent without auto layout', async () => {
+  const env = environment();
+  await env.run();
+  const clear = env.document
+    .findAll((node) => node.getPluginData('bepower-role') === 'Clear search')
+    .at(0);
+  const ring = clear.children.find(
+    (node) => node.getPluginData('bepower-role') === 'Clear focus ring',
+  );
+  assert.equal(clear.layoutMode, 'NONE');
+  assert.throws(() => {
+    ring.layoutPositioning = 'ABSOLUTE';
+  }, /Can only set layoutPositioning = ABSOLUTE if the parent node has layoutMode !== NONE/);
+  // Every generated ABSOLUTE node sits under an auto layout parent.
+  for (const node of env.document.findAll((item) => item.layoutPositioning === 'ABSOLUTE')) {
+    assert.notEqual(node.parent.layoutMode, 'NONE', `${node.name} parent has auto layout`);
+  }
+});
+
+test('search rerun from the partial state left by the failed 40a1430c246f run', async () => {
+  const env = environment();
+  await env.run();
+  const byRole = (role) =>
+    env.document.findAll((node) => node.getPluginData('bepower-role') === role);
+  const set = env.document.findOne(
+    (node) => node.getPluginData('bepower-source') === 'components/search',
+  );
+  // The failed run stopped right after creating "Clear focus ring": still auto layout, wrong
+  // size and position, no stroke, visible; no property yet. "Close search" lost its layout.
+  const clearIds = byRole('Clear focus ring').map((node) => node.id);
+  for (const ring of byRole('Clear focus ring')) {
+    ring.layoutMode = 'HORIZONTAL';
+    ring.resize(100, 100);
+    ring.x = ring.y = 0;
+    ring.strokeWeight = 0;
+    ring.visible = true;
+    ring.componentPropertyReferences = {};
+  }
+  const closeIds = byRole('Close focus ring').map((node) => node.id);
+  for (const box of byRole('Close search')) box.layoutMode = 'NONE';
+  const masters = env.document.findAll((node) =>
+    node.getPluginData('bepower-source').startsWith('search/'),
+  ).length;
+
+  await env.run();
+  await env.run();
+
+  assert.deepEqual(
+    byRole('Clear focus ring').map((node) => node.id),
+    clearIds,
+    'no duplicate clear ring',
+  );
+  assert.deepEqual(
+    byRole('Close focus ring').map((node) => node.id),
+    closeIds,
+    'no duplicate close ring',
+  );
+  for (const ring of byRole('Clear focus ring')) {
+    assert.deepEqual([ring.width, ring.height, ring.x, ring.y], [28, 28, -2, -2]);
+    assert.equal(ring.layoutMode, 'NONE');
+    assert.equal(ring.layoutPositioning, 'AUTO');
+    assert.equal(ring.strokeWeight, 2);
+    assert.equal(ring.visible, false);
+    assert.ok(ring.componentPropertyReferences.visible.startsWith('Clear focus#'));
+  }
+  for (const ring of byRole('Close focus ring')) {
+    assert.equal(ring.layoutPositioning, 'ABSOLUTE');
+    assert.equal(ring.parent.layoutMode, 'HORIZONTAL');
+    assert.deepEqual([ring.width, ring.height, ring.x, ring.y], [46, 46, -2, -2]);
+  }
+  assert.equal(
+    env.document.findAll((node) => node.getPluginData('bepower-source').startsWith('search/'))
+      .length,
+    masters,
+    'no new masters',
+  );
+  const names = Object.keys(set.componentPropertyDefinitions);
+  assert.equal(names.filter((name) => name.startsWith('Clear focus#')).length, 1);
 });

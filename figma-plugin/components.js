@@ -48,6 +48,14 @@ async function renderComponents({
     node.itemSpacing = 0;
     return node;
   }
+  // Figma only accepts layoutPositioning = 'ABSOLUTE' when the parent has auto layout. In a parent
+  // with layoutMode NONE children already sit freely at x/y, so keep AUTO (and undo an ABSOLUTE
+  // left by an earlier run). Set the parent's layoutMode BEFORE calling this.
+  function overlay(node) {
+    const target =
+      node.parent?.layoutMode && node.parent.layoutMode !== 'NONE' ? 'ABSOLUTE' : 'AUTO';
+    if (node.layoutPositioning !== target) node.layoutPositioning = target;
+  }
   function fixed(node, w, h) {
     node.primaryAxisSizingMode = 'FIXED';
     node.counterAxisSizingMode = 'FIXED';
@@ -657,7 +665,7 @@ async function renderComponents({
     const focusRing = frame(node, 'Focus ring');
     fixed(focusRing, radioWidth + 8, radioHeight + 8);
     focusRing.layoutMode = 'NONE';
-    focusRing.layoutPositioning = 'ABSOLUTE';
+    overlay(focusRing);
     focusRing.x = focusRing.y = -n['size-40'];
     focusRing.cornerRadius = n['size-40'];
     focusRing.strokeAlign = 'INSIDE';
@@ -816,7 +824,7 @@ async function renderComponents({
       const focusRing = frame(node, 'Focus ring');
       fixed(focusRing, 335, cardHeight + 8);
       focusRing.layoutMode = 'NONE';
-      focusRing.layoutPositioning = 'ABSOLUTE';
+      overlay(focusRing);
       focusRing.x = focusRing.y = -n['size-40'];
       focusRing.cornerRadius = n['size-200'];
       focusRing.strokeAlign = 'INSIDE';
@@ -1113,7 +1121,7 @@ async function renderComponents({
           const clearRing = frame(clear, 'Clear focus ring');
           fixed(clearRing, 24 + 2 * focusGap, 24 + 2 * focusGap);
           clearRing.layoutMode = 'NONE';
-          clearRing.layoutPositioning = 'ABSOLUTE';
+          overlay(clearRing);
           clearRing.x = clearRing.y = -focusGap;
           clearRing.constraints = { horizontal: 'STRETCH', vertical: 'STRETCH' };
           clearRing.cornerRadius = n['size-40'] + focusGap;
@@ -1155,7 +1163,7 @@ async function renderComponents({
         const focusRing = frame(node, 'Focus ring');
         fixed(focusRing, fieldWidth + 2 * ringOffset, 42 + 2 * ringOffset);
         focusRing.layoutMode = 'NONE';
-        focusRing.layoutPositioning = 'ABSOLUTE';
+        overlay(focusRing);
         focusRing.x = focusRing.y = -ringOffset;
         focusRing.constraints = { horizontal: 'STRETCH', vertical: 'STRETCH' };
         focusRing.cornerRadius = n['size-80'] + ringOffset;
@@ -1173,7 +1181,7 @@ async function renderComponents({
           const closeRing = frame(closeBox, 'Close focus ring');
           fixed(closeRing, closeSize + 2 * focusGap, closeSize + 2 * focusGap);
           closeRing.layoutMode = 'NONE';
-          closeRing.layoutPositioning = 'ABSOLUTE';
+          overlay(closeRing);
           closeRing.x = closeRing.y = -focusGap;
           closeRing.constraints = { horizontal: 'STRETCH', vertical: 'STRETCH' };
           closeRing.cornerRadius = n['size-80'] + focusGap;

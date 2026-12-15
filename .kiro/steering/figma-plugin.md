@@ -48,6 +48,11 @@ Masters are already in use. Preserve master/set/slot/property identities:
   width and hugs wrapped text; exercise narrow grids, one column, long copy and bottom-padding switches.
 - Text-button masters hug labels; expanded footers fill width. Center labels, reset legacy
   stretch/grow and prevent hidden custom slots from offsetting text. Test “Scopri di più”.
+- `layoutPositioning = 'ABSOLUTE'` only when the parent has auto layout (`layoutMode !== 'NONE'`):
+  Figma throws otherwise (`Can only set layoutPositioning = ABSOLUTE if the parent node has
+layoutMode !== NONE`, build 40a1430c246f on a Clear search node made from SVG). Set the parent's
+  layout first; under a `NONE` parent keep `AUTO` and use x/y. Use the `overlay()` helper; the
+  mock rejects the call.
 - Never size a variant root with `counterAxisSizingMode = 'FIXED'` from a height read while the
   master is still empty: the root stays taller than its content, centered children drift and
   absolute overlays (e.g. Search "Focus ring" at 4,4) land outside the field. Use `AUTO` (hug)
