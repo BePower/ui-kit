@@ -898,7 +898,7 @@ test('catalog generation preserves master IDs, properties and external content o
   assert.equal(inputField.width, 327);
   assert.equal(inputField.layoutAlign, 'STRETCH');
   assert.equal(inputBottom.layoutAlign, 'STRETCH');
-  assert.equal(inputField.height, 42);
+  assert.equal(inputField.height, 48);
   assert.equal(inputField.cornerRadius, 8);
   assert.equal(inputField.strokeWeight, 1);
   assert.ok(inputField.fills[0].boundVariables.color.id);
@@ -2147,4 +2147,39 @@ test('search from 1c694a9: 42px fields become 48px in place, rings follow, rerun
   }
   for (const ring of searchRings()) assert.deepEqual([ring.height, ring.y], [56, -4]);
   for (const box of byRole('Close search')) assert.deepEqual([box.width, box.height], [42, 42]);
+});
+
+test('input-field from 74418d3: 42px fields become 48px in place, rerun adds nothing', async () => {
+  const env = environment();
+  await env.run();
+  const inputMasters = () =>
+    env.document.findAll((node) => node.getPluginData('bepower-source').startsWith('input-field/'));
+  const inputFields = () =>
+    env.document
+      .findAll((node) => node.getPluginData('bepower-role') === 'Field')
+      .filter((node) => node.parent.getPluginData('bepower-source').startsWith('input-field/'));
+  // Rebuild the 74418d3 shape: Field 42 with 8px vertical padding.
+  const fieldIds = inputFields().map((node) => node.id);
+  for (const field of inputFields()) {
+    field.resize(field.width, 42);
+    field.paddingTop = field.paddingBottom = 8;
+  }
+  const count = inputMasters().length;
+  const masters = env.document.findAll((node) => node.type === 'COMPONENT').length;
+
+  await env.run();
+  await env.run();
+
+  assert.equal(inputMasters().length, count);
+  assert.equal(env.document.findAll((node) => node.type === 'COMPONENT').length, masters);
+  assert.deepEqual(
+    inputFields().map((node) => node.id),
+    fieldIds,
+  );
+  assert.equal(fieldIds.length, 5);
+  for (const field of inputFields()) {
+    assert.deepEqual([field.height, field.paddingTop, field.paddingBottom], [48, 0, 0]);
+    assert.equal(field.counterAxisAlignItems, 'CENTER');
+    assert.equal(field.parent.primaryAxisSizingMode, 'AUTO');
+  }
 });

@@ -176,6 +176,9 @@ The host reflects state via classes for styling: `focused`, `filled`, `disabled`
 
 ## Notes
 
+- The field is 48px high (`size-480`) in every state. Icons, text and caret are centered vertically
+  with `align-items: center` and no vertical padding; horizontal padding is 16px and the gap 8px.
+  Label and bottom text sit above and below it, unchanged. It was 42px before.
 - `ui-input-field` uses `ViewEncapsulation.ShadowDom`; its control rules are owned by the UI kit.
 - The error message area is wired to the input through `aria-describedby`; in the error state it is
   exposed as an alert and the input is `aria-invalid`.

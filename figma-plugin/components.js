@@ -877,6 +877,7 @@ async function renderComponents({
   exposeRadioCardText(radioCardTitleOnlySet, radioCardTitleOnly);
   exposeRadioCardText(radioCardDescriptionOnlySet, radioCardDescriptionOnly);
 
+  const fieldHeight = 48; // Search and Input field height (was 42); icons/text centered in it.
   const inputStates = [
     { id: 'default', name: 'Default', value: 'Placeholder text' },
     { id: 'typing', name: 'Typing', value: '|' },
@@ -889,6 +890,8 @@ async function renderComponents({
     const node = master(`input-field/${state.id}`, `state=${state.name}`);
     node.counterAxisSizingMode = 'FIXED';
     node.resize(327, node.height);
+    // Height hugs Label + 48px Field + Bottom text; never keep the height of an empty master.
+    node.primaryAxisSizingMode = 'AUTO';
     node.itemSpacing = n['size-80'];
 
     const label = await text(node, 'Label', 'Label', 'label-m', 327);
@@ -903,12 +906,12 @@ async function renderComponents({
     );
 
     const field = frame(node, 'Field', 'HORIZONTAL');
-    fixed(field, 327, 42);
+    fixed(field, 327, fieldHeight);
     field.layoutAlign = 'STRETCH';
     field.primaryAxisAlignItems = 'MIN';
     field.counterAxisAlignItems = 'CENTER';
     field.paddingLeft = field.paddingRight = n['size-160'];
-    field.paddingTop = field.paddingBottom = n['size-80'];
+    field.paddingTop = field.paddingBottom = 0; // centered by counterAxisAlignItems, not by padding
     field.itemSpacing = n['size-80'];
     field.cornerRadius = n['size-80'];
     field.strokeWeight = state.id === 'typing' ? n['size-20'] : n['size-10'];
@@ -962,7 +965,7 @@ async function renderComponents({
     'input-field',
     'UIInputField',
     inputFields,
-    'Stati Default/Typing/Compilato/Disabled/Error dal riferimento Foundation. Nel consumer Angular focus e contenuto determinano Typing/Compilato; disabled ed errorText/invalid determinano gli altri stati. Label, testo inferiore e icone sono configurabili; il codice usa un input nativo e supporta Angular Forms.',
+    'Stati Default/Typing/Compilato/Disabled/Error dal riferimento Foundation. Campo alto 48, icone e testo centrati. Nel consumer Angular focus e contenuto determinano Typing/Compilato; disabled ed errorText/invalid determinano gli altri stati. Label, testo inferiore e icone sono configurabili; il codice usa un input nativo e supporta Angular Forms.',
   );
   for (let index = 0; index < inputFields.length; index++) {
     const node = inputFields[index];
@@ -1050,7 +1053,6 @@ async function renderComponents({
         const isPage = context === 'search-page';
 
         const focusGap = n['size-20']; // Focus rule: ring sticks out 2px per side of the tappable area.
-        const fieldHeight = 48; // Search Field height (was 42); icons/text centered in it.
         const closeSize = 42; // Foundation "Close search" tappable area (icon 24 centered).
         const field = frame(node, 'Field', 'HORIZONTAL');
         // Initial size only: the Field is FILL (layoutGrow) in the row, 48 high.

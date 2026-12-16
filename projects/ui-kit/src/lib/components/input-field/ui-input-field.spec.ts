@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
@@ -26,7 +27,21 @@ class ModelHost {
   onBlur = vi.fn<(event: FocusEvent) => void>();
 }
 
+const sizes = readFileSync('projects/ui-kit/src/lib/foundations/sizes.scss', 'utf8');
+const scss = readFileSync(
+  'projects/ui-kit/src/lib/components/input-field/ui-input-field.scss',
+  'utf8',
+);
+
 describe('UIInputField', () => {
+  it('makes the field 48px high with its content centered and no vertical padding', () => {
+    expect(scss).toMatch(
+      /\.control\s*\{[^}]*align-items:\s*center;[^}]*block-size:\s*sizes\.\$size-480;[^}]*padding:\s*0 sizes\.\$size-160;/,
+    );
+    expect(sizes).toMatch(/\$size-480:\s*rem\(48\);/);
+    expect(scss).toMatch(/\.field\s*\{[^}]*flex-direction:\s*column;/);
+  });
+
   it('renders an accessible labelled native input', () => {
     const fixture = render(UIInputField, {
       label: 'Email',
