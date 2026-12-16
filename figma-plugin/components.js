@@ -1038,7 +1038,7 @@ async function renderComponents({
         node.counterAxisAlignItems = 'CENTER';
         node.itemSpacing = n['size-80'];
         // The width is only the example width of the variant: the row is resizable (the Field
-        // fills the remaining space, the Close box keeps its 42x42).
+        // fills the remaining space, the Close box keeps its 48x48).
         node.primaryAxisSizingMode = 'FIXED';
         node.resize(327, node.height);
         // Height hugs the 48px Field (Figma: 48 in every context). Leaving it FIXED at
@@ -1053,7 +1053,7 @@ async function renderComponents({
         const isPage = context === 'search-page';
 
         const focusGap = n['size-20']; // Focus rule: ring sticks out 2px per side of the tappable area.
-        const closeSize = 42; // Foundation "Close search" tappable area (icon 24 centered).
+        const closeSize = fieldHeight; // "Close search" tappable area: as high as the Field (48), icon 24 centered.
         const field = frame(node, 'Field', 'HORIZONTAL');
         // Initial size only: the Field is FILL (layoutGrow) in the row, 48 high.
         fixed(field, isPage ? 327 - n['size-80'] - closeSize : 327, fieldHeight);
@@ -1140,7 +1140,7 @@ async function renderComponents({
           bindFill(value, isError ? 'color-error-ruby-red' : 'color-grey-default-grey-72');
         }
 
-        // Close: Foundation "Close search" 42x42 box with the 24 icon centered. Fixed size, never
+        // Close: "Close search" 48x48 box with the 24 icon centered. Fixed size, never
         // grows: the Field takes the remaining width. Existing Close icon/ring nodes are moved in.
         const closeBox = frame(node, 'Close search', 'HORIZONTAL');
         for (const role of ['Close', 'Close focus ring']) {
@@ -1178,8 +1178,8 @@ async function renderComponents({
 
         if (isPage) {
           // Focus of the close button (not modeled in Foundation). Rule: the ring is OUTSIDE the
-          // tappable area (the 42x42 "Close search" box) and sticks out 2px per side: 46x46 at
-          // -2,-2, 2px stroke (INSIDE the 46x46 frame, so its outer edge is 2px from the box).
+          // tappable area (the 48x48 "Close search" box) and sticks out 2px per side: 52x52 at
+          // -2,-2, 2px stroke (INSIDE the 52x52 frame, so its outer edge is 2px from the box).
           // Absolute, STRETCH, hidden by default, driven by the "Close focus" boolean property.
           const closeRing = frame(closeBox, 'Close focus ring');
           fixed(closeRing, closeSize + 2 * focusGap, closeSize + 2 * focusGap);
@@ -1202,7 +1202,7 @@ async function renderComponents({
     'search',
     'UISearch',
     searches,
-    'Context entry/search-page × State Default/Error/Disabled × Field focus Off/On, più State Pressing (solo entry: come Default, cambia solo il fill del campo in Background Grey) e State Typing (solo search-page) dal riferimento Foundation. Nessuno stato Hover. Disabled solo Field focus Off: un campo disabilitato non prende il focus; in Foundation esiste solo per entry, per search-page è derivato. Riga responsive: il campo è alto 48 e riempie la larghezza, icone e testo centrati, Close search resta 42x42. Field focus: bordo invariato più anello 2px Default Grey sempre esterno al campo (offset 4px, radius 12px) in entrambi i contesti, con vincoli STRETCH: segue la larghezza del campo. Typing: testo Default Grey (proprietà Search page value), cursore 1x16 (solo rappresentazione: in Angular è il cursore nativo dell’input) e icona cancella (disco pieno con X bianca) dentro il campo. Regola focus: anello sempre esterno all’area tappabile, 2px per lato. Il focus di chiudi e cancella non è in Foundation: Close focus ring 46x46 a -2,-2 attorno a Close search 42x42, Clear focus ring 28x28 a -2,-2 attorno a Clear search 24x24 (solo Typing), tratto 2px, nascosti, attivabili con le proprietà Close focus e Clear focus. Filled (entry) e il comportamento del pulsante cancella (clearLabel) sono gestiti dal codice Angular: filled mostra il testo al posto del placeholder. Il pulsante chiudi è visibile solo in search-page.',
+    'Context entry/search-page × State Default/Error/Disabled × Field focus Off/On, più State Pressing (solo entry: come Default, cambia solo il fill del campo in Background Grey) e State Typing (solo search-page) dal riferimento Foundation. Nessuno stato Hover. Disabled solo Field focus Off: un campo disabilitato non prende il focus; in Foundation esiste solo per entry, per search-page è derivato. Riga responsive: il campo è alto 48 e riempie la larghezza, icone e testo centrati, Close search resta 48x48. Field focus: bordo invariato più anello 2px Default Grey sempre esterno al campo (offset 4px, radius 12px) in entrambi i contesti, con vincoli STRETCH: segue la larghezza del campo. Typing: testo Default Grey (proprietà Search page value), cursore 1x16 (solo rappresentazione: in Angular è il cursore nativo dell’input) e icona cancella (disco pieno con X bianca) dentro il campo. Regola focus: anello sempre esterno all’area tappabile, 2px per lato. Il focus di chiudi e cancella non è in Foundation: Close focus ring 52x52 a -2,-2 attorno a Close search 48x48, Clear focus ring 28x28 a -2,-2 attorno a Clear search 24x24 (solo Typing), tratto 2px, nascosti, attivabili con le proprietà Close focus e Clear focus. Filled (entry) e il comportamento del pulsante cancella (clearLabel) sono gestiti dal codice Angular: filled mostra il testo al posto del placeholder. Il pulsante chiudi è visibile solo in search-page.',
   );
   // search-page has no Hover state any more. Remove its old variants only when nothing uses them;
   // a variant with instances stays (renamed to the new axis) so no instance is broken.

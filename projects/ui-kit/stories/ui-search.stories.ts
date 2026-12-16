@@ -82,7 +82,7 @@ export const SearchPageTyping: Story = {
   play: focusField,
 };
 
-// Keyboard focus on the close button: 2px ring outside the 42x42 tappable area (46x46).
+// Keyboard focus on the close button: 2px ring outside the 48x48 tappable area (52x52).
 export const SearchPageCloseFocused: Story = {
   args: { context: 'search-page' },
   play: ({ canvasElement }) => {

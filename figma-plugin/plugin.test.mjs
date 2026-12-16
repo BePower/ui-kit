@@ -712,11 +712,11 @@ test('catalog generation preserves master IDs, properties and external content o
     closeBoxOf(node).children.find((child) => child.getPluginData('bepower-role') === 'Close');
   assert.equal(closeBoxOf(searchEntry).visible, false);
   assert.equal(closeBoxOf(searchPage).visible, true);
-  // Close search: 42x42 box, icon 24 centered, fixed size (never grows).
+  // Close search: 48x48 box, icon 24 centered, fixed size (never grows).
   for (const node of [searchEntry, searchPage]) {
     const box = closeBoxOf(node);
-    assert.equal(box.width, 42);
-    assert.equal(box.height, 42);
+    assert.equal(box.width, 48);
+    assert.equal(box.height, 48);
     assert.equal(box.layoutGrow, 0);
     assert.equal(box.primaryAxisAlignItems, 'CENTER');
     assert.equal(box.counterAxisAlignItems, 'CENTER');
@@ -748,7 +748,7 @@ test('catalog generation preserves master IDs, properties and external content o
   // 48px Field: a taller root centers the Field below the ring.
   for (const [node, width] of [
     [entryFocused, 327 + 8],
-    [searchPage, 327 - 8 - 42 + 8],
+    [searchPage, 327 - 8 - 48 + 8],
   ]) {
     const ring = ringOf(node);
     assert.equal(ring.parent, node);
@@ -770,7 +770,7 @@ test('catalog generation preserves master IDs, properties and external content o
     );
   }
   // Every Search variant: Field 48 high, vertical padding 0, content centered, root hugs the Field,
-  // the 42x42 Close box is centered in the 48 row, the Focus ring follows (48 + 2 * 4 at -4).
+  // the 48x48 Close box fills the 48 row, the Focus ring follows (48 + 2 * 4 at -4).
   const allSearch = env.document.findAll((node) =>
     /^search\/(entry|search-page)\//.test(node.getPluginData('bepower-source') || ''),
   );
@@ -782,12 +782,12 @@ test('catalog generation preserves master IDs, properties and external content o
     assert.equal(field.counterAxisAlignItems, 'CENTER');
     assert.equal(node.counterAxisAlignItems, 'CENTER');
     assert.equal(node.counterAxisSizingMode, 'AUTO');
-    assert.equal(closeBoxOf(node).height, 42);
+    assert.equal(closeBoxOf(node).height, 48);
     assert.equal(ringOf(node).height, 56, node.name);
     assert.equal(ringOf(node).y, -4);
   }
   assert.ok(allSearch.length >= 12);
-  // Close focus (search-page only): hidden ring that IS the 42x42 box, bound to a property.
+  // Close focus (search-page only): hidden ring around the 48x48 box, bound to a property.
   const closeRingOf = (node) =>
     node.findAll((child) => child.getPluginData('bepower-role') === 'Close focus ring').at(0);
   assert.equal(closeRingOf(searchEntry), undefined);
@@ -795,12 +795,12 @@ test('catalog generation preserves master IDs, properties and external content o
   assert.equal(closeRing.visible, false);
   assert.equal(closeRing.layoutPositioning, 'ABSOLUTE');
   assert.equal(closeRing.parent, closeBoxOf(searchPage));
-  // Focus rule: ring OUTSIDE the 42x42 tappable area, 2px per side -> 46x46 at -2,-2.
-  assert.equal(closeBoxOf(searchPage).width, 42);
-  assert.equal(closeBoxOf(searchPage).height, 42);
+  // Focus rule: ring OUTSIDE the 48x48 tappable area, 2px per side -> 52x52 at -2,-2.
+  assert.equal(closeBoxOf(searchPage).width, 48);
+  assert.equal(closeBoxOf(searchPage).height, 48);
   assert.equal(closeBoxOf(searchPage).clipsContent, false);
-  assert.equal(closeRing.width, 46);
-  assert.equal(closeRing.height, 46);
+  assert.equal(closeRing.width, 52);
+  assert.equal(closeRing.height, 52);
   assert.equal(closeRing.x, -2);
   assert.equal(closeRing.y, -2);
   assert.equal(closeRing.strokeWeight, 2);
@@ -1972,10 +1972,10 @@ test('search state from c278761 migrates in place: Hover -> Pressing, Focus -> F
     closeIds,
     'Close icon and ring moved into Close search with the same ids',
   );
-  assert.equal(newBox.width, 42);
+  assert.equal(newBox.width, 48);
 });
 
-test('search from 009985b: close ring grows to 46x46 in place and the clear ring is added once', async () => {
+test('search from 009985b: close ring grows to 52x52 in place and the clear ring is added once', async () => {
   const env = environment();
   await env.run();
   const byRole = (role) =>
@@ -2005,7 +2005,7 @@ test('search from 009985b: close ring grows to 46x46 in place and the clear ring
     'same close ring nodes',
   );
   for (const ring of byRole('Close focus ring')) {
-    assert.deepEqual([ring.width, ring.height, ring.x, ring.y], [46, 46, -2, -2]);
+    assert.deepEqual([ring.width, ring.height, ring.x, ring.y], [52, 52, -2, -2]);
   }
   assert.equal(byRole('Clear focus ring').length, 2, 'one clear ring per Typing variant');
   assert.equal(
@@ -2093,7 +2093,7 @@ test('search rerun from the partial state left by the failed 40a1430c246f run', 
   for (const ring of byRole('Close focus ring')) {
     assert.equal(ring.layoutPositioning, 'ABSOLUTE');
     assert.equal(ring.parent.layoutMode, 'HORIZONTAL');
-    assert.deepEqual([ring.width, ring.height, ring.x, ring.y], [46, 46, -2, -2]);
+    assert.deepEqual([ring.width, ring.height, ring.x, ring.y], [52, 52, -2, -2]);
   }
   assert.equal(
     env.document.findAll((node) => node.getPluginData('bepower-source').startsWith('search/'))
@@ -2146,7 +2146,7 @@ test('search from 1c694a9: 42px fields become 48px in place, rings follow, rerun
     assert.deepEqual([field.height, field.paddingTop, field.paddingBottom], [48, 0, 0]);
   }
   for (const ring of searchRings()) assert.deepEqual([ring.height, ring.y], [56, -4]);
-  for (const box of byRole('Close search')) assert.deepEqual([box.width, box.height], [42, 42]);
+  for (const box of byRole('Close search')) assert.deepEqual([box.width, box.height], [48, 48]);
 });
 
 test('input-field from 74418d3: 42px fields become 48px in place, rerun adds nothing', async () => {
@@ -2181,5 +2181,59 @@ test('input-field from 74418d3: 42px fields become 48px in place, rerun adds not
     assert.deepEqual([field.height, field.paddingTop, field.paddingBottom], [48, 0, 0]);
     assert.equal(field.counterAxisAlignItems, 'CENTER');
     assert.equal(field.parent.primaryAxisSizingMode, 'AUTO');
+  }
+});
+
+test('search from 520de80: close 42x42 and ring 46x46 become 48x48 and 52x52 in place, rerun adds nothing', async () => {
+  const env = environment();
+  await env.run();
+  const byRole = (role) =>
+    env.document.findAll((node) => node.getPluginData('bepower-role') === role);
+  const searchMasters = () =>
+    env.document.findAll((node) => node.getPluginData('bepower-source').startsWith('search/'));
+  // Rebuild the 520de80 shape: Close search 42x42, Close focus ring 46x46 at -2,-2.
+  const boxIds = byRole('Close search').map((node) => node.id);
+  const ringIds = byRole('Close focus ring').map((node) => node.id);
+  const iconIds = byRole('Close search').map(
+    (box) => box.children.find((item) => item.getPluginData('bepower-role') === 'Close').id,
+  );
+  for (const box of byRole('Close search')) box.resize(42, 42);
+  for (const ring of byRole('Close focus ring')) {
+    ring.resize(46, 46);
+    ring.x = ring.y = -2;
+  }
+  const count = searchMasters().length;
+
+  await env.run();
+  await env.run();
+
+  assert.equal(searchMasters().length, count, 'no new masters');
+  assert.deepEqual(
+    byRole('Close search').map((node) => node.id),
+    boxIds,
+  );
+  assert.deepEqual(
+    byRole('Close focus ring').map((node) => node.id),
+    ringIds,
+    'same ring nodes, none duplicated',
+  );
+  assert.deepEqual(
+    byRole('Close search').map(
+      (box) => box.children.find((item) => item.getPluginData('bepower-role') === 'Close').id,
+    ),
+    iconIds,
+  );
+  for (const box of byRole('Close search')) {
+    assert.deepEqual([box.width, box.height], [48, 48]);
+    assert.equal(box.clipsContent, false);
+  }
+  for (const ring of byRole('Close focus ring')) {
+    assert.deepEqual([ring.width, ring.height, ring.x, ring.y], [52, 52, -2, -2]);
+    assert.equal(ring.layoutPositioning, 'ABSOLUTE');
+    assert.equal(ring.parent.getPluginData('bepower-role'), 'Close search');
+  }
+  for (const box of byRole('Close search')) {
+    const icon = box.children.find((item) => item.getPluginData('bepower-role') === 'Close');
+    assert.deepEqual([icon.width, icon.height], [24, 24]);
   }
 });

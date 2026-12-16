@@ -87,13 +87,13 @@ Clearing returns focus to the input.
     input; the component never draws a fake caret or adds a `|` to the value.
   - Field height is 48px (`size-480`) in every context and state. Lens, text and clear are centered
     vertically with `align-items: center`, no vertical padding; horizontal padding 16px, gap 8px.
-    The close button (42x42) is centered in the 48px row.
+    The close button (48x48) is centered in the 48px row.
   - Focus keeps the border width and adds a 2px `grey-default-grey` ring, always outside the field
     in both contexts (4px out, 2px gap, radius 12px). It is the field's outline, so it follows the
     field width.
   - Focus rule for buttons: the ring is a 2px outline OUTSIDE the tappable area and sticks out 2px
     per side (`outline: 2px`, `outline-offset: 0`: the outline starts at the box edge).
-    - Close: 42x42 tappable area, icon 24 centered, ring 46x46 (radius 8px box).
+    - Close: 48x48 tappable area, icon 24 centered, ring 52x52 (radius 8px box).
     - Clear: 24x24 tappable area (size of the Figma "Clear search" node), icon 24, ring 28x28.
   - Typing (search page, text present): text in `grey-default-grey`, caret, and the clear button
     inside the field on the right (filled `grey-default-grey-72` disc with a white cross).

@@ -92,20 +92,20 @@ button {
 }
 
 .close {
-  block-size: 2.625rem;
-  inline-size: 2.625rem;
+  block-size: sizes.$size-480;
+  inline-size: sizes.$size-480;
 }
 
 // Keyboard focus on the clear and close buttons. Rule for every focus state: the ring is OUTSIDE the
 // tappable area and sticks out 2px per side. An outline starts at the border box edge when
 // outline-offset is 0, so a 2px outline with offset 0 has its outer edge 2px outside the box:
-// close 42x42 -> ring 46x46, clear 24x24 -> ring 28x28.
+// close 48x48 -> ring 52x52, clear 24x24 -> ring 28x28.
 button:focus-visible {
   outline: sizes.$size-20 solid colors.$color-grey-default-grey;
   outline-offset: 0;
 }
 
-// Close button: 42x42 tappable area (icon 24 centered), radius 8 like the field.
+// Close button: 48x48 tappable area (icon 24 centered), radius 8 like the field.
 .close:focus-visible {
   border-radius: sizes.$size-80;
 }
