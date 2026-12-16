@@ -935,8 +935,12 @@ async function renderComponents({
     const left = icon(field, 'Left icon', 'heart', 'no-fill', 24);
     left.visible = false;
     const value = await text(field, 'Text', state.value, 'p-m');
+    // Width FILL, height HUG: STRETCH on the vertical axis would make the text as tall as the
+    // Field and pin it to the top. Order: parent layout, then grow/align, then autoResize.
+    value.layoutAlign = 'INHERIT';
     value.layoutGrow = 1;
-    value.layoutAlign = 'STRETCH';
+    value.textAutoResize = 'HEIGHT';
+    value.textAlignVertical = 'CENTER';
     bindFill(
       value,
       state.id === 'error'
@@ -1092,9 +1096,16 @@ async function renderComponents({
           // Typing: text in Default Grey (not placeholder) + 1x16 caret, then the clear icon
           // (filled disc with a white cross) inside the field, on the right.
           const searchText = frame(field, 'Search text', 'HORIZONTAL');
+          searchText.layoutAlign = 'INHERIT'; // height HUG, centered by the Field
           searchText.layoutGrow = 1;
+          searchText.primaryAxisSizingMode = 'AUTO';
+          searchText.counterAxisSizingMode = 'AUTO';
           searchText.counterAxisAlignItems = 'CENTER';
           const typed = await text(searchText, 'Search page value', 'Via', 'p-m');
+          typed.layoutAlign = 'INHERIT';
+          typed.layoutGrow = 0;
+          typed.textAutoResize = 'WIDTH_AND_HEIGHT';
+          typed.textAlignVertical = 'CENTER';
           bindFill(typed, 'color-grey-default-grey');
           const caret = frame(searchText, 'Text caret');
           fixed(caret, 1, 16);
@@ -1135,8 +1146,11 @@ async function renderComponents({
           bindStroke(clearRing, 'color-grey-default-grey');
         } else {
           const value = await text(field, 'Placeholder', 'Cerca', 'p-m');
+          // Width FILL, height HUG (see input-field): the Field centers it.
+          value.layoutAlign = 'INHERIT';
           value.layoutGrow = 1;
-          value.layoutAlign = 'STRETCH';
+          value.textAutoResize = 'HEIGHT';
+          value.textAlignVertical = 'CENTER';
           bindFill(value, isError ? 'color-error-ruby-red' : 'color-grey-default-grey-72');
         }
 

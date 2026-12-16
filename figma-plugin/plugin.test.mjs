@@ -2237,3 +2237,75 @@ test('search from 520de80: close 42x42 and ring 46x46 become 48x48 and 52x52 in 
     assert.deepEqual([icon.width, icon.height], [24, 24]);
   }
 });
+
+// A text with FILL height (vertical STRETCH) is as tall as its parent and sits at the top, so it is
+// not centered even when the parent has counterAxisAlignItems CENTER. Model that rule here.
+function assertTextCentered(text) {
+  const parent = text.parent;
+  const where = `${text.getPluginData('bepower-role')} in ${parent.getPluginData('bepower-role')}`;
+  assert.notEqual(text.layoutAlign, 'STRETCH', `${where}: height must be HUG, not FILL`);
+  assert.ok(['HEIGHT', 'WIDTH_AND_HEIGHT'].includes(text.textAutoResize), `${where}: autoResize`);
+  assert.equal(text.textAlignVertical, 'CENTER', where);
+  assert.equal(parent.layoutMode, 'HORIZONTAL', where);
+  assert.equal(parent.counterAxisAlignItems, 'CENTER', `${where}: parent centers`);
+}
+
+function fieldTexts(env, prefix) {
+  const roles = ['Placeholder', 'Text', 'Search page value'];
+  const owner = (node) => {
+    for (let item = node; item; item = item.parent) {
+      if (item.getPluginData('bepower-source')) return item.getPluginData('bepower-source');
+    }
+    return '';
+  };
+  return env.document.findAll(
+    (node) =>
+      node.type === 'TEXT' &&
+      roles.includes(node.getPluginData('bepower-role')) &&
+      ['Field', 'Search text'].includes(node.parent.getPluginData('bepower-role')) &&
+      owner(node).startsWith(prefix),
+  );
+}
+
+test('text inside search and input-field fields hugs its height and is centered by the parent', async () => {
+  const env = environment();
+  await env.run();
+  const search = fieldTexts(env, 'search/');
+  const input = fieldTexts(env, 'input-field/');
+  assert.ok(search.length > 0 && input.length > 0);
+  for (const text of [...search, ...input]) assertTextCentered(text);
+  for (const box of env.document.findAll(
+    (node) => node.getPluginData('bepower-role') === 'Search text',
+  )) {
+    assert.notEqual(box.layoutAlign, 'STRETCH');
+    assert.equal(box.counterAxisSizingMode, 'AUTO');
+    assert.equal(box.counterAxisAlignItems, 'CENTER');
+    const caret = box.children.find((item) => item.getPluginData('bepower-role') === 'Text caret');
+    assert.deepEqual([caret.width, caret.height], [1, 16]);
+  }
+});
+
+test('text from 166981c (FILL height, top-aligned) is fixed in place, rerun adds nothing', async () => {
+  const env = environment();
+  await env.run();
+  const texts = [...fieldTexts(env, 'search/'), ...fieldTexts(env, 'input-field/')];
+  const ids = texts.map((node) => node.id);
+  const masters = env.document.findAll((node) => node.type === 'COMPONENT').length;
+  const count = env.document.findAll(() => true).length;
+  for (const text of texts) {
+    text.layoutAlign = 'STRETCH';
+    text.layoutGrow = 1;
+    text.textAlignVertical = 'TOP';
+    text.textAutoResize = 'NONE';
+  }
+  await env.run();
+  await env.run();
+  const after = [...fieldTexts(env, 'search/'), ...fieldTexts(env, 'input-field/')];
+  assert.deepEqual(
+    after.map((node) => node.id),
+    ids,
+  );
+  assert.equal(env.document.findAll((node) => node.type === 'COMPONENT').length, masters);
+  assert.equal(env.document.findAll(() => true).length, count);
+  for (const text of after) assertTextCentered(text);
+});

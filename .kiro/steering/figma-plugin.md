@@ -116,3 +116,8 @@ claims in `figma-plugin/PUBLISHING.md`:
   `FIGMA_WEB_AUTHN_TOKEN` repository secret expired. Code fixes cannot help: a person renews it in
   GitHub → Settings → Secrets → Actions, then the job is re-run. Report the published build id
   from the latest successful deployment (`gh api repos/BePower/ui-kit/deployments`).
+- Text inside a field (Search placeholder, "Search page value", input-field value): auto layout,
+  width FILL (`layoutGrow = 1`), height HUG (`layoutAlign = 'INHERIT'`, never vertical `STRETCH`,
+  `textAutoResize = 'HEIGHT'`, `textAlignVertical = 'CENTER'`), and the parent field has
+  `counterAxisAlignItems = 'CENTER'`. A FILL-height text sits at the top. Set layout/grow/align
+  before `textAutoResize`. The test double asserts this for every search and input-field variant.
