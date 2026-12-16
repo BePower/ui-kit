@@ -745,7 +745,7 @@ test('catalog generation preserves master IDs, properties and external content o
   assert.equal(ringOf(searchPage).cornerRadius, 12);
   // The ring is a child of the variant root, absolute, always 4px OUTSIDE the Field, and follows
   // the Field width (STRETCH constraints, no fixed 351x50 / 335x34). The root height must hug the
-  // 42px Field: a taller root centers the Field below the ring.
+  // 48px Field: a taller root centers the Field below the ring.
   for (const [node, width] of [
     [entryFocused, 327 + 8],
     [searchPage, 327 - 8 - 42 + 8],
@@ -756,7 +756,8 @@ test('catalog generation preserves master IDs, properties and external content o
     assert.equal(ring.x, -4);
     assert.equal(ring.y, -4);
     assert.equal(ring.width, width);
-    assert.equal(ring.height, 42 + 8);
+    assert.equal(ring.height, 48 + 8);
+    assert.equal(fieldOf(node).height, 48);
     assert.equal(ring.constraints.horizontal, 'STRETCH');
     assert.equal(ring.constraints.vertical, 'STRETCH');
     assert.equal(node.clipsContent, false);
@@ -768,6 +769,24 @@ test('catalog generation preserves master IDs, properties and external content o
       1,
     );
   }
+  // Every Search variant: Field 48 high, vertical padding 0, content centered, root hugs the Field,
+  // the 42x42 Close box is centered in the 48 row, the Focus ring follows (48 + 2 * 4 at -4).
+  const allSearch = env.document.findAll((node) =>
+    /^search\/(entry|search-page)\//.test(node.getPluginData('bepower-source') || ''),
+  );
+  for (const node of allSearch) {
+    const field = fieldOf(node);
+    assert.equal(field.height, 48, node.name);
+    assert.equal(field.paddingTop, 0);
+    assert.equal(field.paddingBottom, 0);
+    assert.equal(field.counterAxisAlignItems, 'CENTER');
+    assert.equal(node.counterAxisAlignItems, 'CENTER');
+    assert.equal(node.counterAxisSizingMode, 'AUTO');
+    assert.equal(closeBoxOf(node).height, 42);
+    assert.equal(ringOf(node).height, 56, node.name);
+    assert.equal(ringOf(node).y, -4);
+  }
+  assert.ok(allSearch.length >= 12);
   // Close focus (search-page only): hidden ring that IS the 42x42 box, bound to a property.
   const closeRingOf = (node) =>
     node.findAll((child) => child.getPluginData('bepower-role') === 'Close focus ring').at(0);
@@ -2084,4 +2103,48 @@ test('search rerun from the partial state left by the failed 40a1430c246f run', 
   );
   const names = Object.keys(set.componentPropertyDefinitions);
   assert.equal(names.filter((name) => name.startsWith('Clear focus#')).length, 1);
+});
+
+test('search from 1c694a9: 42px fields become 48px in place, rings follow, rerun adds nothing', async () => {
+  const env = environment();
+  await env.run();
+  const byRole = (role) =>
+    env.document.findAll((node) => node.getPluginData('bepower-role') === role);
+  const searchMasters = () =>
+    env.document.findAll((node) => node.getPluginData('bepower-source').startsWith('search/'));
+  const searchFields = () =>
+    byRole('Field').filter((node) =>
+      node.parent.getPluginData('bepower-source').startsWith('search/'),
+    );
+  const searchRings = () =>
+    byRole('Focus ring').filter((node) =>
+      node.parent.getPluginData('bepower-source').startsWith('search/'),
+    );
+  // Rebuild the 1c694a9 shape: Field 42 with 8px vertical padding, Focus ring 50 high.
+  const fieldIds = searchFields().map((node) => node.id);
+  const ringIds = searchRings().map((node) => node.id);
+  for (const field of searchFields()) {
+    field.resize(field.width, 42);
+    field.paddingTop = field.paddingBottom = 8;
+  }
+  for (const ring of searchRings()) ring.resize(ring.width, 50);
+  const count = searchMasters().length;
+
+  await env.run();
+  await env.run();
+
+  assert.equal(searchMasters().length, count);
+  assert.deepEqual(
+    searchFields().map((node) => node.id),
+    fieldIds,
+  );
+  assert.deepEqual(
+    searchRings().map((node) => node.id),
+    ringIds,
+  );
+  for (const field of searchFields()) {
+    assert.deepEqual([field.height, field.paddingTop, field.paddingBottom], [48, 0, 0]);
+  }
+  for (const ring of searchRings()) assert.deepEqual([ring.height, ring.y], [56, -4]);
+  for (const box of byRole('Close search')) assert.deepEqual([box.width, box.height], [42, 42]);
 });

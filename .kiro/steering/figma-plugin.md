@@ -78,7 +78,7 @@ outline-offset: 0` on `:focus-visible` of the tappable element. The Search Field
   (as Default, only the fill turns Background/Grey); only Typing (search-page only) uses a 2px
   border. Disabled exists for entry only. Typing has typed text in Default Grey, a 1x16 caret (a
   static drawing; Angular uses the native caret) and the clear icon inside the field. The search-page
-  row is responsive (field FILL, "Close search" fixed 42x42 with the 24 icon centered); the Close
+  row is responsive (field FILL, 48 high with vertical padding 0 and CENTER alignment, root hugs it; "Close search" fixed 42x42 with the 24 icon centered); the Close
   focus ring is 46x46 at -2,-2 around that 42x42 box; Clear focus ring (Typing) is 28x28 around the
   24x24 "Clear search" node. A renamed state is migrated in place through `component(id, name,
 legacyId)`; a removed state is deleted only when `getInstancesAsync()` is empty.

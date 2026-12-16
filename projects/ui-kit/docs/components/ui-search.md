@@ -85,6 +85,9 @@ Clearing returns focus to the input.
     `background-grey`. There is no hover state in either context.
   - Typing exists only in search page (text present): 2px border. The caret is the native one of the
     input; the component never draws a fake caret or adds a `|` to the value.
+  - Field height is 48px (`size-480`) in every context and state. Lens, text and clear are centered
+    vertically with `align-items: center`, no vertical padding; horizontal padding 16px, gap 8px.
+    The close button (42x42) is centered in the 48px row.
   - Focus keeps the border width and adds a 2px `grey-default-grey` ring, always outside the field
     in both contexts (4px out, 2px gap, radius 12px). It is the field's outline, so it follows the
     field width.

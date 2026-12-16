@@ -31,14 +31,15 @@
 .control {
   align-items: center;
   background: colors.$color-grey-white;
-  block-size: 2.625rem;
+  block-size: sizes.$size-480;
   border: sizes.$size-10 solid colors.$color-grey-default-grey;
   border-radius: sizes.$size-80;
   box-sizing: border-box;
   display: flex;
   gap: sizes.$size-80;
   inline-size: 100%;
-  padding: sizes.$size-80 sizes.$size-160;
+  // No vertical padding: align-items centers lens, input and clear in the 48px field.
+  padding: 0 sizes.$size-160;
 }
 
 .lens {

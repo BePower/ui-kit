@@ -20,6 +20,7 @@ function type(root: ShadowRoot, text: string): HTMLInputElement {
   return input;
 }
 
+const sizes = readFileSync('projects/ui-kit/src/lib/foundations/sizes.scss', 'utf8');
 const scss = readFileSync('projects/ui-kit/src/lib/components/search/ui-search.scss', 'utf8');
 
 describe('UISearch', () => {
@@ -159,6 +160,14 @@ describe('UISearch', () => {
     expect(root.textContent).not.toContain('|');
     expect(root.querySelector('.caret, [class*="caret"]')).toBeNull();
     expect(root.querySelector('input')!.type).toBe('search');
+  });
+
+  it('makes the field 48px high with its content centered and no vertical padding', () => {
+    expect(scss).toMatch(
+      /\.control\s*\{[^}]*align-items:\s*center;[^}]*block-size:\s*sizes\.\$size-480;[^}]*padding:\s*0 sizes\.\$size-160;/,
+    );
+    expect(sizes).toMatch(/\$size-480:\s*rem\(48\);/);
+    expect(scss).toMatch(/\.row\s*\{[^}]*align-items:\s*center;/);
   });
 
   it('sizes the tappable areas (close 42x42, clear 24x24) and keeps the 24 icons centered', () => {
