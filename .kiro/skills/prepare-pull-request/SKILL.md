@@ -33,11 +33,15 @@ description: Prepare, push, open or update a BePower UI Kit PR with its required
   push, check analysis for that commit; report pending analysis instead of inferring gate success.
 - An authorized version bump happens **once per PR** in `projects/ui-kit/package.json`. Inspect
   existing changes first; component additions, rebuilds and follow-up commits do not each need bumps.
+- Before assessing publication risk, pushing or opening a PR, read the
+  [deployment rules](../regenerate-figma-plugin/references/deployment.md) and
+  [current workflow](../../../.github/workflows/build-figma-plugin.yml). Changed files alone
+  cannot predict publication. Even a docs-only PR may trigger it. Distinguish eligibility,
+  an attempted release and confirmed success.
 
 ## Remote actions only when authorized
 
-1. Before pushing or opening a PR, inspect `.github/workflows/build-figma-plugin.yml`.
-   Internal PRs can publish changed plugin hashes. If a push is needed and authorized, use
+1. If a push is needed and authorized, use
    `git push -u origin <feature-branch>`. Unrelated local changes may remain. For push only, skip PR mutations.
 2. Run `gh pr list --head <branch>` to avoid duplicates. If found, reuse the PR and
    edit only as requested. Otherwise, for creation use `main` with an explicit head,

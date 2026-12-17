@@ -40,9 +40,11 @@ Paths below are relative to `projects/ui-kit` unless marked as workspace paths.
   `ViewEncapsulation.ShadowDom` and `ChangeDetectionStrategy.OnPush`. Use `input()`,
   `booleanAttribute` and `computed()`. Keep state in TypeScript and presentation in component SCSS.
   Preserve strict typing without suppressions.
-- Keep public APIs small. Documented CSS custom properties, exposed parts and other styling
-  hooks are public contracts. Avoid arbitrary styling inputs or CSS overrides that bypass
-  design rules. Prefer semantic variants backed by foundation tokens.
+- Keep public APIs small. For visual changes, reuse existing variants and foundation tokens
+  first. Prefer extending named variants or sizes before adding styling hooks.
+- Documented CSS custom properties, exposed parts and other styling hooks are public contracts.
+  Do not bypass design rules with unrestricted overrides through inputs, CSS properties or
+  `::part`. Token defaults alone cannot constrain consumer overrides.
 - When extending visual customization, check contrast, focus visibility and target size
   across applicable interaction states.
 - Import only needed standalone Ionic primitives. Use public inputs, supported CSS custom

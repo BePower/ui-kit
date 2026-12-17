@@ -24,5 +24,8 @@ when their conditions apply.
   feasible local work. Ask only for unresolved API, UX or breaking decisions and missing permissions.
 - Implementation alone never authorizes commits, pushes, version changes, publication or Figma writes.
   Check the workflow before pushing. Internal PRs can publish the plugin.
-- Answer in the user's language. Explain tradeoffs and report evidence from this turn only.
+- Answer in the user's language. Explain tradeoffs, prefer repo-relative paths in reports
+  and include applicable verification commands in implementation plans.
+- Separate facts verified this turn from supplied information, history, hypotheses and unknowns.
+  Only claim verified rendering, compatibility or deployment with direct evidence.
   Mark applicable checks PASS, FAIL, BLOCKED or NOT RUN. Use N/A for unrelated checks.

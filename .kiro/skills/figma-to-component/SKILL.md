@@ -22,10 +22,13 @@ description: Implement Figma designs or change public Angular/Ionic components i
 
 - Inspect the implementation, tests, stories and docs. Search the repository for consumers
   of the affected contract. Trace behavior and accessibility dependencies.
-- Inspect affected Figma adapters. Assess Angular and Figma migrations independently.
-  An Angular rename alone does not require renaming a Figma axis.
-- Specify defaults, backward compatibility, migration steps and how conflicting old and new
-  inputs are handled. Set a deprecation period only by existing policy or explicit decision.
+- For Angular renames, inspect and adapt the generator mapping. Preserve Figma axis names,
+  property names and identities by default. Migrate the native contract only when explicitly
+  requested or independently justified.
+- For input migrations, distinguish omitted inputs from explicit values, including values equal
+  to the default. Define precedence and conflict handling at initialization and on later updates.
+  Specify backward compatibility and migration steps. Set a deprecation period only by existing
+  policy or explicit decision.
 
 ## Every new public component
 
