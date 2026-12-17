@@ -21,6 +21,6 @@ Follow [library rules](../../projects/ui-kit/AGENTS.md). Import library sources,
 - From workspace root: `npm run storybook` for interaction; `npm run storybook:build` for static
   validation (output `storybook-static/ui-kit`). Inspect addon findings: `a11y.test: 'todo'`
   makes static success insufficient to claim an accessibility gate passed.
-- Apply [accessibility checks](../skills/a11y-checklist/SKILL.md). Capture available browser evidence
+- For visible stories and interaction changes, apply [accessibility checks](../skills/a11y-checklist/SKILL.md). Capture available browser evidence
   for visible changes; report outstanding visual/keyboard/screen-reader checks. Unit tests do not
   establish native rendering.

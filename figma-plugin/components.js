@@ -48,6 +48,14 @@ async function renderComponents({
     node.itemSpacing = 0;
     return node;
   }
+  // Figma only accepts layoutPositioning = 'ABSOLUTE' when the parent has auto layout. In a parent
+  // with layoutMode NONE children already sit freely at x/y, so keep AUTO (and undo an ABSOLUTE
+  // left by an earlier run). Set the parent's layoutMode BEFORE calling this.
+  function overlay(node) {
+    const target =
+      node.parent?.layoutMode && node.parent.layoutMode !== 'NONE' ? 'ABSOLUTE' : 'AUTO';
+    if (node.layoutPositioning !== target) node.layoutPositioning = target;
+  }
   function fixed(node, w, h) {
     node.primaryAxisSizingMode = 'FIXED';
     node.counterAxisSizingMode = 'FIXED';
@@ -75,8 +83,8 @@ async function renderComponents({
     await checkpoint();
     return node;
   }
-  function master(id, name) {
-    const node = component(id, name);
+  function master(id, name, legacyId) {
+    const node = component(id, name, legacyId);
     node.layoutMode = 'VERTICAL';
     node.primaryAxisSizingMode = 'AUTO';
     node.counterAxisSizingMode = 'AUTO';
@@ -657,7 +665,7 @@ async function renderComponents({
     const focusRing = frame(node, 'Focus ring');
     fixed(focusRing, radioWidth + 8, radioHeight + 8);
     focusRing.layoutMode = 'NONE';
-    focusRing.layoutPositioning = 'ABSOLUTE';
+    overlay(focusRing);
     focusRing.x = focusRing.y = -n['size-40'];
     focusRing.cornerRadius = n['size-40'];
     focusRing.strokeAlign = 'INSIDE';
@@ -816,7 +824,7 @@ async function renderComponents({
       const focusRing = frame(node, 'Focus ring');
       fixed(focusRing, 335, cardHeight + 8);
       focusRing.layoutMode = 'NONE';
-      focusRing.layoutPositioning = 'ABSOLUTE';
+      overlay(focusRing);
       focusRing.x = focusRing.y = -n['size-40'];
       focusRing.cornerRadius = n['size-200'];
       focusRing.strokeAlign = 'INSIDE';
@@ -869,6 +877,7 @@ async function renderComponents({
   exposeRadioCardText(radioCardTitleOnlySet, radioCardTitleOnly);
   exposeRadioCardText(radioCardDescriptionOnlySet, radioCardDescriptionOnly);
 
+  const fieldHeight = 48; // Search and Input field height (was 42); icons/text centered in it.
   const inputStates = [
     { id: 'default', name: 'Default', value: 'Placeholder text' },
     { id: 'typing', name: 'Typing', value: '|' },
@@ -881,6 +890,8 @@ async function renderComponents({
     const node = master(`input-field/${state.id}`, `state=${state.name}`);
     node.counterAxisSizingMode = 'FIXED';
     node.resize(327, node.height);
+    // Height hugs Label + 48px Field + Bottom text; never keep the height of an empty master.
+    node.primaryAxisSizingMode = 'AUTO';
     node.itemSpacing = n['size-80'];
 
     const label = await text(node, 'Label', 'Label', 'label-m', 327);
@@ -895,12 +906,12 @@ async function renderComponents({
     );
 
     const field = frame(node, 'Field', 'HORIZONTAL');
-    fixed(field, 327, 42);
+    fixed(field, 327, fieldHeight);
     field.layoutAlign = 'STRETCH';
     field.primaryAxisAlignItems = 'MIN';
     field.counterAxisAlignItems = 'CENTER';
     field.paddingLeft = field.paddingRight = n['size-160'];
-    field.paddingTop = field.paddingBottom = n['size-80'];
+    field.paddingTop = field.paddingBottom = 0; // centered by counterAxisAlignItems, not by padding
     field.itemSpacing = n['size-80'];
     field.cornerRadius = n['size-80'];
     field.strokeWeight = state.id === 'typing' ? n['size-20'] : n['size-10'];
@@ -924,8 +935,12 @@ async function renderComponents({
     const left = icon(field, 'Left icon', 'heart', 'no-fill', 24);
     left.visible = false;
     const value = await text(field, 'Text', state.value, 'p-m');
+    // Width FILL, height HUG: STRETCH on the vertical axis would make the text as tall as the
+    // Field and pin it to the top. Order: parent layout, then grow/align, then autoResize.
+    value.layoutAlign = 'INHERIT';
     value.layoutGrow = 1;
-    value.layoutAlign = 'STRETCH';
+    value.textAutoResize = 'HEIGHT';
+    value.textAlignVertical = 'CENTER';
     bindFill(
       value,
       state.id === 'error'
@@ -954,7 +969,7 @@ async function renderComponents({
     'input-field',
     'UIInputField',
     inputFields,
-    'Stati Default/Typing/Compilato/Disabled/Error dal riferimento Foundation. Nel consumer Angular focus e contenuto determinano Typing/Compilato; disabled ed errorText/invalid determinano gli altri stati. Label, testo inferiore e icone sono configurabili; il codice usa un input nativo e supporta Angular Forms.',
+    'Stati Default/Typing/Compilato/Disabled/Error dal riferimento Foundation. Campo alto 48, icone e testo centrati. Nel consumer Angular focus e contenuto determinano Typing/Compilato; disabled ed errorText/invalid determinano gli altri stati. Label, testo inferiore e icone sono configurabili; il codice usa un input nativo e supporta Angular Forms.',
   );
   for (let index = 0; index < inputFields.length; index++) {
     const node = inputFields[index];
@@ -998,6 +1013,235 @@ async function renderComponents({
       rightMaster.id,
       'mainComponent',
     );
+  }
+
+  const searchStates = [
+    { id: 'default', name: 'Default' },
+    { id: 'pressing', name: 'Pressing' },
+    { id: 'error', name: 'Error' },
+    { id: 'disabled', name: 'Disabled' },
+    { id: 'typing', name: 'Typing' },
+  ];
+  const searches = [];
+  for (const context of DATA.components.search.inputs.context.values) {
+    for (const state of searchStates) {
+      // Typing exists only in search-page (Foundation: Typing Off/On).
+      if (state.id === 'typing' && context !== 'search-page') continue;
+      // Pressing exists only in entry; search-page has no hover/pressing state.
+      if (state.id === 'pressing' && context !== 'entry') continue;
+      for (const focused of [false, true]) {
+        // A disabled field cannot take focus: Figma has no Disabled + Focus=On variant.
+        if (state.id === 'disabled' && focused) continue;
+        const node = master(
+          `search/${context}/${state.id}/${focused ? 'on' : 'off'}`,
+          `Context=${context}, State=${state.name}, Field focus=${focused ? 'On' : 'Off'}`,
+          // Migration from c278761: State=Hover became Pressing, same node.
+          state.id === 'pressing' ? `search/${context}/hover/${focused ? 'on' : 'off'}` : undefined,
+        );
+        node.layoutMode = 'HORIZONTAL';
+        node.counterAxisAlignItems = 'CENTER';
+        node.itemSpacing = n['size-80'];
+        // The width is only the example width of the variant: the row is resizable (the Field
+        // fills the remaining space, the Close box keeps its 48x48).
+        node.primaryAxisSizingMode = 'FIXED';
+        node.resize(327, node.height);
+        // Height hugs the 48px Field (Figma: 48 in every context). Leaving it FIXED at
+        // the height of the empty master (490c22b) made the root taller than the Field, the
+        // centered Field drifted down and the Focus ring (absolute, root coordinates) sat above it.
+        node.counterAxisSizingMode = 'AUTO';
+        // The rings sit outside the root bounds: they must not be clipped.
+        node.clipsContent = false;
+        const isError = state.id === 'error';
+        const isDisabled = state.id === 'disabled';
+        const isTyping = state.id === 'typing';
+        const isPage = context === 'search-page';
+
+        // Focus rule: every ring sticks out 4px per side of its area (2px gap + 2px stroke): field,
+        // Close and Clear share this one constant.
+        const ringOffset = n['size-40'];
+        const closeSize = fieldHeight; // "Close search" tappable area: as high as the Field (48), icon 24 centered.
+        const field = frame(node, 'Field', 'HORIZONTAL');
+        // Initial size only: the Field is FILL (layoutGrow) in the row, 48 high.
+        fixed(field, isPage ? 327 - n['size-80'] - closeSize : 327, fieldHeight);
+        field.layoutGrow = 1;
+        field.layoutAlign = 'INHERIT';
+        field.primaryAxisAlignItems = 'MIN';
+        field.counterAxisAlignItems = 'CENTER';
+        field.paddingLeft = field.paddingRight = n['size-160'];
+        field.paddingTop = field.paddingBottom = 0; // centered by counterAxisAlignItems, not by padding
+        field.itemSpacing = n['size-80'];
+        field.cornerRadius = n['size-80'];
+        field.strokeAlign = 'INSIDE';
+        // Only Typing thickens the border; Pressing and Focus keep 1px (Focus adds the ring below).
+        field.strokeWeight = isTyping ? n['size-20'] : n['size-10'];
+        bindFill(
+          field,
+          isError
+            ? 'color-error-lavender-blush'
+            : isDisabled
+              ? 'color-grey-light-grey'
+              : state.id === 'pressing'
+                ? 'color-background-grey'
+                : 'color-grey-white',
+        );
+        bindStroke(
+          field,
+          isError
+            ? 'color-error-allert-red'
+            : isDisabled
+              ? 'color-grey-default-grey-72'
+              : 'color-grey-default-grey',
+        );
+
+        icon(field, 'Lens', 'lens', 'no-fill', 24);
+        if (isTyping) {
+          // Typing: text in Default Grey (not placeholder) + 1x16 caret, then the clear icon
+          // (filled disc with a white cross) inside the field, on the right.
+          const searchText = frame(field, 'Search text', 'HORIZONTAL');
+          searchText.layoutAlign = 'INHERIT'; // height HUG, centered by the Field
+          searchText.layoutGrow = 1;
+          searchText.primaryAxisSizingMode = 'AUTO';
+          searchText.counterAxisSizingMode = 'AUTO';
+          searchText.counterAxisAlignItems = 'CENTER';
+          const typed = await text(searchText, 'Search page value', 'Via', 'p-m');
+          typed.layoutAlign = 'INHERIT';
+          typed.layoutGrow = 0;
+          typed.textAutoResize = 'WIDTH_AND_HEIGHT';
+          typed.textAlignVertical = 'CENTER';
+          bindFill(typed, 'color-grey-default-grey');
+          const caret = frame(searchText, 'Text caret');
+          fixed(caret, 1, 16);
+          bindFill(caret, 'color-grey-default-grey');
+          let clear = field.children.find(
+            (item) => item.getPluginData('bepower-role') === 'Clear search',
+          );
+          if (!clear) {
+            clear = figma.createNodeFromSvg(
+              '<svg width="24" height="24" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">' +
+                '<circle cx="12" cy="12" r="9" fill="#6C6C6C"/>' +
+                '<path d="M8.5 8.5l7 7m0-7l-7 7" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"/>' +
+                '</svg>',
+            );
+            clear.setPluginData('bepower-role', 'Clear search');
+            field.appendChild(clear);
+          }
+          clear.name = 'Clear search';
+          // Disc: Grey/Default Grey 72; cross: Grey/White (palette from the Angular component).
+          const [disc, cross] = clear.children;
+          if (disc) bindFill(disc, 'color-grey-default-grey-72');
+          if (cross) bindStroke(cross, 'color-grey-white');
+          // Focus of the clear button (not modeled in Foundation). Rule: the ring is OUTSIDE the
+          // tappable area (the 24x24 "Clear search" node) and sticks out 4px per side: 32x32 at
+          // -4,-4, 2px stroke, radius 8 (area radius 4 + 4). Absolute child, hidden by default, driven by "Clear focus".
+          clear.clipsContent = false;
+          const clearRing = frame(clear, 'Clear focus ring');
+          fixed(clearRing, 24 + 2 * ringOffset, 24 + 2 * ringOffset);
+          clearRing.layoutMode = 'NONE';
+          overlay(clearRing);
+          clearRing.x = clearRing.y = -ringOffset;
+          clearRing.constraints = { horizontal: 'STRETCH', vertical: 'STRETCH' };
+          clearRing.cornerRadius = n['size-40'] + ringOffset;
+          clearRing.strokeAlign = 'INSIDE';
+          clearRing.strokeWeight = n['size-20'];
+          clearRing.fills = [];
+          clearRing.visible = false;
+          bindStroke(clearRing, 'color-grey-default-grey');
+        } else {
+          const value = await text(field, 'Placeholder', 'Cerca', 'p-m');
+          // Width FILL, height HUG (see input-field): the Field centers it.
+          value.layoutAlign = 'INHERIT';
+          value.layoutGrow = 1;
+          value.textAutoResize = 'HEIGHT';
+          value.textAlignVertical = 'CENTER';
+          bindFill(value, isError ? 'color-error-ruby-red' : 'color-grey-default-grey-72');
+        }
+
+        // Close: "Close search" 48x48 box with the 24 icon centered. Fixed size, never
+        // grows: the Field takes the remaining width. Existing Close icon/ring nodes are moved in.
+        const closeBox = frame(node, 'Close search', 'HORIZONTAL');
+        for (const role of ['Close', 'Close focus ring']) {
+          const legacy = node.children.find((item) => item.getPluginData('bepower-role') === role);
+          if (legacy) closeBox.appendChild(legacy);
+        }
+        node.insertChild(1, closeBox);
+        fixed(closeBox, closeSize, closeSize);
+        closeBox.primaryAxisAlignItems = closeBox.counterAxisAlignItems = 'CENTER';
+        closeBox.layoutGrow = 0;
+        closeBox.layoutAlign = 'INHERIT';
+        closeBox.clipsContent = false;
+        closeBox.visible = isPage;
+        const close = icon(closeBox, 'Close', 'close', 'no-fill', 24);
+        close.visible = true;
+
+        // Focus ring (Figma Focus=On): 2px, always OUTSIDE the Field, 4px from its edge, in both
+        // contexts (Figma draws the search-page ring 4px inside; the designer asked for outside).
+        // It is the Field plus 4px per side. STRETCH constraints keep those margins when the
+        // variant is resized, so it follows the Field width instead of a fixed 351x50 / 335x34.
+        const fieldWidth = isPage ? 327 - n['size-80'] - closeSize : 327;
+        const focusRing = frame(node, 'Focus ring');
+        fixed(focusRing, fieldWidth + 2 * ringOffset, fieldHeight + 2 * ringOffset);
+        focusRing.layoutMode = 'NONE';
+        overlay(focusRing);
+        focusRing.x = focusRing.y = -ringOffset;
+        focusRing.constraints = { horizontal: 'STRETCH', vertical: 'STRETCH' };
+        focusRing.cornerRadius = n['size-80'] + ringOffset;
+        focusRing.strokeAlign = 'INSIDE';
+        focusRing.strokeWeight = n['size-20'];
+        focusRing.fills = [];
+        focusRing.visible = focused;
+        bindStroke(focusRing, 'color-grey-default-grey');
+
+        if (isPage) {
+          // Focus of the close button (not modeled in Foundation). Rule: the ring is OUTSIDE the
+          // tappable area (the 48x48 "Close search" box) and sticks out 4px per side: 56x56 at
+          // -4,-4, 2px stroke (INSIDE the 56x56 frame), radius 12 (area radius 8 + 4).
+          // Absolute, STRETCH, hidden by default, driven by the "Close focus" boolean property.
+          const closeRing = frame(closeBox, 'Close focus ring');
+          fixed(closeRing, closeSize + 2 * ringOffset, closeSize + 2 * ringOffset);
+          closeRing.layoutMode = 'NONE';
+          overlay(closeRing);
+          closeRing.x = closeRing.y = -ringOffset;
+          closeRing.constraints = { horizontal: 'STRETCH', vertical: 'STRETCH' };
+          closeRing.cornerRadius = n['size-80'] + ringOffset;
+          closeRing.strokeAlign = 'INSIDE';
+          closeRing.strokeWeight = n['size-20'];
+          closeRing.fills = [];
+          closeRing.visible = false;
+          bindStroke(closeRing, 'color-grey-default-grey');
+        }
+        searches.push(node);
+      }
+    }
+  }
+  const searchSet = register(
+    'search',
+    'UISearch',
+    searches,
+    'Context entry/search-page × State Default/Error/Disabled × Field focus Off/On, più State Pressing (solo entry: come Default, cambia solo il fill del campo in Background Grey) e State Typing (solo search-page) dal riferimento Foundation. Nessuno stato Hover. Disabled solo Field focus Off: un campo disabilitato non prende il focus; in Foundation esiste solo per entry, per search-page è derivato. Riga responsive: il campo è alto 48 e riempie la larghezza, icone e testo centrati, Close search resta 48x48. Field focus: bordo invariato più anello 2px Default Grey sempre esterno al campo (offset 4px, radius 12px) in entrambi i contesti, con vincoli STRETCH: segue la larghezza del campo. Typing: testo Default Grey (proprietà Search page value), cursore 1x16 (solo rappresentazione: in Angular è il cursore nativo dell’input) e icona cancella (disco pieno con X bianca) dentro il campo. Regola focus: anello sempre esterno all’area tappabile, 4px per lato (2px di vuoto + tratto 2px), come l’anello del campo. Il focus di chiudi e cancella non è in Foundation: Close focus ring 56x56 a -4,-4 (radius 12) attorno a Close search 48x48, Clear focus ring 32x32 a -4,-4 (radius 8) attorno a Clear search 24x24 (solo Typing), tratto 2px, nascosti, attivabili con le proprietà Close focus e Clear focus. Filled (entry) e il comportamento del pulsante cancella (clearLabel) sono gestiti dal codice Angular: filled mostra il testo al posto del placeholder. Il pulsante chiudi è visibile solo in search-page.',
+  );
+  // search-page has no Hover state any more. Remove its old variants only when nothing uses them;
+  // a variant with instances stays (renamed to the new axis) so no instance is broken.
+  for (const old of searchSet.children) {
+    if (!/^search\/search-page\/hover\//.test(old.getPluginData(tag))) continue;
+    if ((await old.getInstancesAsync()).length === 0) old.remove();
+    else old.name = old.name.replace(', Focus=', ', Field focus=');
+  }
+  for (const node of searches) {
+    const field = child(node, 'Field', 'FRAME');
+    if (field.children.some((item) => item.getPluginData('bepower-role') === 'Search text')) {
+      const searchText = child(field, 'Search text', 'FRAME');
+      expose(searchSet, child(searchText, 'Search page value', 'TEXT'), 'Search page value', 'Via');
+    } else {
+      expose(searchSet, child(field, 'Placeholder', 'TEXT'), 'Placeholder', 'Cerca');
+    }
+    const closeRing = node
+      .findAll((item) => item.getPluginData('bepower-role') === 'Close focus ring')
+      .at(0);
+    if (closeRing) exposeProperty(searchSet, closeRing, 'Close focus', 'BOOLEAN', false, 'visible');
+    const clearRing = node
+      .findAll((item) => item.getPluginData('bepower-role') === 'Clear focus ring')
+      .at(0);
+    if (clearRing) exposeProperty(searchSet, clearRing, 'Clear focus', 'BOOLEAN', false, 'visible');
   }
 
   const covered = new Set(['button', 'icon', ...library.map((item) => item.id)]);

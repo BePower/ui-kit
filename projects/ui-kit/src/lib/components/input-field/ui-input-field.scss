@@ -34,8 +34,9 @@
   color: colors.$color-grey-default-grey;
   display: flex;
   gap: sizes.$size-80;
-  block-size: 2.625rem;
-  padding: sizes.$size-80 sizes.$size-160;
+  block-size: sizes.$size-480;
+  // No vertical padding: align-items centers icons and input in the 48px field.
+  padding: 0 sizes.$size-160;
   inline-size: 100%;
 }
 

@@ -5,6 +5,7 @@ export * from './pictogram/ui-pictogram';
 export * from './page/ui-page';
 export * from './p/ui-p';
 export * from './input-field/ui-input-field';
+export * from './search/ui-search';
 export * from './radio-button/ui-radio-button';
 export * from './radio-button/ui-radio-button-group';
 export * from './radio-card/ui-radio-card';

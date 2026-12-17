@@ -20,6 +20,7 @@ function environment({ nativeSlots = true } = {}) {
   let sequence = 0;
   const stats = { findOneCalls: 0, yields: 0, slotDefinitionEdits: 0 };
   const makeId = () => `test:${++sequence}`;
+  const allInstances = [];
   class Node {
     constructor(type) {
       this.id = makeId();
@@ -35,6 +36,24 @@ function environment({ nativeSlots = true } = {}) {
       this._componentPropertyReferences = null;
       if (!nativeSlots && type === 'COMPONENT') this.createSlot = undefined;
       this.fills = type === 'VECTOR' ? [{ type: 'SOLID', color: { r: 1, g: 0, b: 0 } }] : [];
+    }
+    get layoutMode() {
+      return this._layoutMode ?? (['FRAME', 'COMPONENT'].includes(this.type) ? 'NONE' : undefined);
+    }
+    set layoutMode(value) {
+      this._layoutMode = value;
+    }
+    get layoutPositioning() {
+      return this._layoutPositioning ?? 'AUTO';
+    }
+    set layoutPositioning(value) {
+      // Real Figma API restriction (build 40a1430c246f failed on it).
+      if (value === 'ABSOLUTE' && (!this.parent?.layoutMode || this.parent.layoutMode === 'NONE')) {
+        throw new Error(
+          'in set_layoutPositioning: Can only set layoutPositioning = ABSOLUTE if the parent node has layoutMode !== NONE',
+        );
+      }
+      this._layoutPositioning = value;
     }
     get minWidth() {
       return this._minWidth ?? null;
@@ -194,9 +213,13 @@ function environment({ nativeSlots = true } = {}) {
       };
       return slot;
     }
+    async getInstancesAsync() {
+      return allInstances.filter((item) => item._mainComponent === this && !item.removed);
+    }
     createInstance() {
       assert.equal(this.type, 'COMPONENT');
       const instance = new Node('INSTANCE');
+      allInstances.push(instance);
       instance._mainComponent = this;
       instance.width = this.width;
       instance.height = this.height;
@@ -413,7 +436,7 @@ test('generated data retains repository mappings', () => {
     [...data.components.pictogram.inputs.name.values].sort(),
   );
   assert.ok(Object.values(data.pictograms).every((svg) => /<svg/.test(svg)));
-  assert.equal(Object.keys(data.components).length, 15);
+  assert.equal(Object.keys(data.components).length, 16);
   assert.deepEqual(data.components.pictogram.inputs.size.values, ['s', 'm', 'l']);
   assert.equal(data.components.pictogram.inputs.size.default, "'m'");
   assert.equal(data.components.row.inputs.gap.default, "'none'");
@@ -655,6 +678,199 @@ test('catalog generation preserves master IDs, properties and external content o
   ]) {
     assert.ok(pictogramDocumentation.includes(expected), `documents guideline: ${expected}`);
   }
+  const searchSet = tagged('components/search');
+  // 2 contexts × (Default, Error × Field focus Off/On + Disabled Off) + entry Pressing + search-page
+  // Typing, both × Off/On = 14 variants. No Hover anywhere.
+  assert.equal(searchSet.children.length, 14);
+  assert.deepEqual(
+    [...new Set(searchSet.children.map((node) => node.getPluginData('bepower-source')))].length,
+    14,
+  );
+  assert.ok(
+    searchSet.children.every((node) => /, Field focus=(On|Off)$/.test(node.name)),
+    'axis is Field focus',
+  );
+  assert.ok(!searchSet.children.some((node) => /Hover|, Focus=/.test(node.name)));
+  assert.ok(!searchSet.children.some((node) => node.name.includes('search-page, State=Pressing')));
+  assert.ok(!tagged('search/search-page/hover/off'));
+  assert.ok(!tagged('search/entry/typing/off'), 'Typing only in search-page');
+  assert.deepEqual(
+    searchSet.children
+      .filter((node) => node.name.startsWith('Context=entry'))
+      .map((node) => node.name.match(/State=(\w+)/)[1])
+      .filter((name, index, all) => all.indexOf(name) === index),
+    ['Default', 'Pressing', 'Error', 'Disabled'],
+  );
+  for (const context of ['entry', 'search-page']) {
+    assert.ok(tagged(`search/${context}/disabled/off`), `${context} has a Disabled variant`);
+  }
+  const searchEntry = tagged('search/entry/default/off');
+  const searchPage = tagged('search/search-page/error/on');
+  const closeBoxOf = (node) =>
+    node.children.find((child) => child.getPluginData('bepower-role') === 'Close search');
+  const closeOf = (node) =>
+    closeBoxOf(node).children.find((child) => child.getPluginData('bepower-role') === 'Close');
+  assert.equal(closeBoxOf(searchEntry).visible, false);
+  assert.equal(closeBoxOf(searchPage).visible, true);
+  // Close search: 48x48 box, icon 24 centered, fixed size (never grows).
+  for (const node of [searchEntry, searchPage]) {
+    const box = closeBoxOf(node);
+    assert.equal(box.width, 48);
+    assert.equal(box.height, 48);
+    assert.equal(box.layoutGrow, 0);
+    assert.equal(box.primaryAxisAlignItems, 'CENTER');
+    assert.equal(box.counterAxisAlignItems, 'CENTER');
+    assert.equal(closeOf(node).parent, box);
+    assert.equal(node.children.indexOf(box), 1);
+  }
+  // Responsive row: root keeps a fixed example width, the Field fills, no width read from a master.
+  const pageField = searchPage.children.find(
+    (child) => child.getPluginData('bepower-role') === 'Field',
+  );
+  assert.equal(pageField.layoutGrow, 1);
+  assert.equal(closeBoxOf(searchPage).layoutGrow, 0);
+  assert.equal(searchPage.counterAxisSizingMode, 'AUTO');
+  assert.equal(searchEntry.width, 327);
+  const ringOf = (node) =>
+    node.children.find((child) => child.getPluginData('bepower-role') === 'Focus ring');
+  const fieldOf = (node) =>
+    node.children.find((child) => child.getPluginData('bepower-role') === 'Field');
+  const entryFocused = tagged('search/entry/default/on');
+  assert.equal(ringOf(searchEntry).visible, false);
+  assert.equal(ringOf(entryFocused).visible, true);
+  assert.equal(ringOf(entryFocused).strokeWeight, 2);
+  assert.equal(ringOf(entryFocused).x, -4);
+  assert.equal(ringOf(entryFocused).cornerRadius, 12);
+  assert.equal(ringOf(searchPage).x, -4);
+  assert.equal(ringOf(searchPage).cornerRadius, 12);
+  // The ring is a child of the variant root, absolute, always 4px OUTSIDE the Field, and follows
+  // the Field width (STRETCH constraints, no fixed 351x50 / 335x34). The root height must hug the
+  // 48px Field: a taller root centers the Field below the ring.
+  for (const [node, width] of [
+    [entryFocused, 327 + 8],
+    [searchPage, 327 - 8 - 48 + 8],
+  ]) {
+    const ring = ringOf(node);
+    assert.equal(ring.parent, node);
+    assert.equal(ring.layoutPositioning, 'ABSOLUTE');
+    assert.equal(ring.x, -4);
+    assert.equal(ring.y, -4);
+    assert.equal(ring.width, width);
+    assert.equal(ring.height, 48 + 8);
+    assert.equal(fieldOf(node).height, 48);
+    assert.equal(ring.constraints.horizontal, 'STRETCH');
+    assert.equal(ring.constraints.vertical, 'STRETCH');
+    assert.equal(node.clipsContent, false);
+    assert.equal(ring.strokeAlign, 'INSIDE');
+    assert.equal(node.counterAxisSizingMode, 'AUTO');
+    assert.equal(node.layoutMode, 'HORIZONTAL');
+    assert.equal(
+      node.children.filter((child) => child.getPluginData('bepower-role') === 'Focus ring').length,
+      1,
+    );
+  }
+  // Every Search variant: Field 48 high, vertical padding 0, content centered, root hugs the Field,
+  // the 48x48 Close box fills the 48 row, the Focus ring follows (48 + 2 * 4 at -4).
+  const allSearch = env.document.findAll((node) =>
+    /^search\/(entry|search-page)\//.test(node.getPluginData('bepower-source') || ''),
+  );
+  for (const node of allSearch) {
+    const field = fieldOf(node);
+    assert.equal(field.height, 48, node.name);
+    assert.equal(field.paddingTop, 0);
+    assert.equal(field.paddingBottom, 0);
+    assert.equal(field.counterAxisAlignItems, 'CENTER');
+    assert.equal(node.counterAxisAlignItems, 'CENTER');
+    assert.equal(node.counterAxisSizingMode, 'AUTO');
+    assert.equal(closeBoxOf(node).height, 48);
+    assert.equal(ringOf(node).height, 56, node.name);
+    assert.equal(ringOf(node).y, -4);
+  }
+  assert.ok(allSearch.length >= 12);
+  // Close focus (search-page only): hidden ring around the 48x48 box, bound to a property.
+  const closeRingOf = (node) =>
+    node.findAll((child) => child.getPluginData('bepower-role') === 'Close focus ring').at(0);
+  assert.equal(closeRingOf(searchEntry), undefined);
+  const closeRing = closeRingOf(searchPage);
+  assert.equal(closeRing.visible, false);
+  assert.equal(closeRing.layoutPositioning, 'ABSOLUTE');
+  assert.equal(closeRing.parent, closeBoxOf(searchPage));
+  // Focus rule: ring OUTSIDE the 48x48 tappable area, 4px per side -> 56x56 at -4,-4, radius 12.
+  assert.equal(closeBoxOf(searchPage).width, 48);
+  assert.equal(closeBoxOf(searchPage).height, 48);
+  assert.equal(closeBoxOf(searchPage).clipsContent, false);
+  assert.equal(closeRing.width, 56);
+  assert.equal(closeRing.height, 56);
+  assert.equal(closeRing.x, -4);
+  assert.equal(closeRing.y, -4);
+  assert.equal(closeRing.cornerRadius, 12);
+  assert.equal(closeRing.strokeWeight, 2);
+  assert.equal(closeRing.constraints.horizontal, 'STRETCH');
+  assert.ok(closeRing.componentPropertyReferences.visible.startsWith('Close focus#'));
+  // Typing (search-page): typed text in Default Grey, caret and the clear icon inside the Field.
+  for (const focus of ['off', 'on']) {
+    const typing = tagged(`search/search-page/typing/${focus}`);
+    assert.ok(typing, `typing ${focus} variant`);
+    assert.equal(ringOf(typing).visible, focus === 'on');
+    const typingField = fieldOf(typing);
+    assert.equal(typingField.strokeWeight, 2);
+    const roles = typingField.children.map((item) => item.getPluginData('bepower-role'));
+    assert.deepEqual(roles, ['Lens', 'Search text', 'Clear search']);
+    assert.ok(!roles.includes('Placeholder'));
+    const searchText = typingField.children[1];
+    assert.deepEqual(
+      searchText.children.map((item) => item.getPluginData('bepower-role')),
+      ['Search page value', 'Text caret'],
+    );
+    assert.equal(searchText.children[0].characters, 'Via');
+    assert.equal(searchText.children[1].width, 1);
+    assert.equal(searchText.children[1].height, 16);
+    assert.ok(searchText.children[0].fills[0].boundVariables, 'typed text bound to a color');
+    assert.equal(typingField.children[2].width, 24);
+    // Clear focus: ring OUTSIDE the 24x24 area, 4px per side -> 32x32 at -4,-4, radius 8, hidden by default.
+    const clearArea = typingField.children[2];
+    const clearRing = clearArea.children.find(
+      (item) => item.getPluginData('bepower-role') === 'Clear focus ring',
+    );
+    assert.ok(clearRing, 'clear focus ring');
+    assert.equal(clearArea.height, 24);
+    assert.equal(clearArea.clipsContent, false);
+    // The clear icon (from SVG) has no auto layout: Figma rejects ABSOLUTE there; x/y place the ring.
+    assert.equal(clearArea.layoutMode, 'NONE');
+    assert.equal(clearRing.layoutPositioning, 'AUTO');
+    assert.equal(clearRing.width, 32);
+    assert.equal(clearRing.height, 32);
+    assert.equal(clearRing.x, -4);
+    assert.equal(clearRing.y, -4);
+    assert.equal(clearRing.cornerRadius, 8);
+    assert.equal(clearRing.strokeWeight, 2);
+    assert.equal(clearRing.visible, false);
+    assert.ok(clearRing.componentPropertyReferences.visible.startsWith('Clear focus#'));
+  }
+  assert.equal(tagged('search/entry/default/off').children.length, 3);
+  assert.ok(
+    Object.keys(searchSet.componentPropertyDefinitions).some((name) =>
+      name.startsWith('Search page value#'),
+    ),
+  );
+  // Focus and Pressing keep the 1px border; only Typing thickens it. Pressing changes only the fill.
+  assert.equal(fieldOf(entryFocused).strokeWeight, 1);
+  const pressing = fieldOf(tagged('search/entry/pressing/off'));
+  const entryDefault = fieldOf(searchEntry);
+  assert.equal(pressing.strokeWeight, 1);
+  assert.deepEqual({ ...pressing.strokes[0].color }, { ...entryDefault.strokes[0].color });
+  assert.notDeepEqual({ ...pressing.fills[0].color }, { ...entryDefault.fills[0].color });
+  assert.deepEqual(
+    { ...pressing.fills[0].color },
+    { r: 244 / 255, g: 244 / 255, b: 244 / 255 },
+    'Background/Grey #F4F4F4',
+  );
+  assert.equal(fieldOf(tagged('search/entry/disabled/off')).strokeWeight, 1);
+  assert.ok(
+    Object.keys(searchSet.componentPropertyDefinitions).some((name) =>
+      name.startsWith('Placeholder#'),
+    ),
+  );
   const inputSet = tagged('components/input-field');
   assert.equal(inputSet.children.length, 5);
   assert.deepEqual(
@@ -684,7 +900,7 @@ test('catalog generation preserves master IDs, properties and external content o
   assert.equal(inputField.width, 327);
   assert.equal(inputField.layoutAlign, 'STRETCH');
   assert.equal(inputBottom.layoutAlign, 'STRETCH');
-  assert.equal(inputField.height, 42);
+  assert.equal(inputField.height, 48);
   assert.equal(inputField.cornerRadius, 8);
   assert.equal(inputField.strokeWeight, 1);
   assert.ok(inputField.fills[0].boundVariables.color.id);
@@ -719,7 +935,10 @@ test('catalog generation preserves master IDs, properties and external content o
   ]) {
     assert.equal(tagged(setId).children[0].getPluginData('bepower-source'), defaultId);
   }
-  assert.equal(masters.length, iconCount + 206 + rowCount + radioButtonSet.children.length);
+  assert.equal(
+    masters.length,
+    iconCount + 206 + rowCount + radioButtonSet.children.length + searchSet.children.length,
+  );
   const masterIds = masters.map((node) => node.id);
   const radioSets = ['radio-card', 'radio-card/title-only', 'radio-card/description-only'].map(
     (id) => tagged(`components/${id}`),
@@ -764,6 +983,7 @@ test('catalog generation preserves master IDs, properties and external content o
     '_RadioButton',
     '_RadioCard',
     '_Row',
+    '_Search',
     '_Text',
     '_Title',
     '_Composition',
@@ -1627,4 +1847,467 @@ test('generated hierarchy has no component dependency cycles', async () => {
   }
   masters.forEach(inspect);
   assert.equal(checked.size, masters.length);
+});
+
+test('search variants left with a fixed tall root by 490c22b are updated in place', async () => {
+  const env = environment();
+  await env.run();
+  const tagged = (id) =>
+    env.document.findOne((node) => node.getPluginData('bepower-source') === id);
+  const ids = [
+    'search/entry/default/on',
+    'search/search-page/default/on',
+    'search/search-page/typing/on',
+  ];
+  const before = ids.map((id) => {
+    const node = tagged(id);
+    node.counterAxisSizingMode = 'FIXED'; // legacy: fixed at the empty master's height
+    node.resize(327, 100);
+    return [node.id, node.children.map((child) => child.id)];
+  });
+  const rings = () =>
+    env.document.findAll((node) => node.getPluginData('bepower-role') === 'Focus ring').length;
+  const count = rings();
+  const roleCount = (role) =>
+    env.document.findAll((node) => node.getPluginData('bepower-role') === role).length;
+  const extras = ['Close focus ring', 'Clear search', 'Clear focus ring', 'Text caret'].map(
+    roleCount,
+  );
+  assert.ok(extras.every((value) => value > 0));
+  await env.run();
+  assert.equal(rings(), count, 'rerun creates no second ring');
+  assert.deepEqual(
+    ['Close focus ring', 'Clear search', 'Clear focus ring', 'Text caret'].map(roleCount),
+    extras,
+    'rerun duplicates no close ring, clear icon or caret',
+  );
+  ids.forEach((id, index) => {
+    const node = tagged(id);
+    assert.equal(node.id, before[index][0]);
+    assert.deepEqual(
+      node.children.map((child) => child.id),
+      before[index][1],
+    );
+    assert.equal(node.counterAxisSizingMode, 'AUTO');
+  });
+});
+
+test('search state from c278761 migrates in place: Hover -> Pressing, Focus -> Field focus', async () => {
+  const env = environment();
+  await env.run();
+  const tagged = (id) =>
+    env.document.findOne((node) => node.getPluginData('bepower-source') === id);
+  const all = () =>
+    env.document.findAll((node) => node.getPluginData('bepower-source').startsWith('search/'));
+  const set = tagged('components/search');
+  const roleCount = (role) =>
+    env.document.findAll((node) => node.getPluginData('bepower-role') === role).length;
+
+  // Rebuild the c278761 shape: Hover in entry, the old axis name, a loose Close icon and ring.
+  const pressingIds = ['off', 'on'].map((focus) => tagged(`search/entry/pressing/${focus}`).id);
+  for (const node of all()) {
+    node.name = node.name.replace(', Field focus=', ', Focus=');
+    if (node.getPluginData('bepower-source').includes('/pressing/')) {
+      node.setPluginData(
+        'bepower-source',
+        node.getPluginData('bepower-source').replace('pressing', 'hover'),
+      );
+      node.name = node.name.replace('Pressing', 'Hover');
+    }
+  }
+  const page = tagged('search/search-page/default/on');
+  const box = page.children.find((item) => item.getPluginData('bepower-role') === 'Close search');
+  const closeIcon = box.children.find((item) => item.getPluginData('bepower-role') === 'Close');
+  const closeRing = box.children.find(
+    (item) => item.getPluginData('bepower-role') === 'Close focus ring',
+  );
+  page.appendChild(closeIcon);
+  page.appendChild(closeRing);
+  box.remove();
+  const legacyHover = ['off', 'on'].map((focus) => {
+    const node = env.figma.createComponent();
+    node.setPluginData('bepower-source', `search/search-page/hover/${focus}`);
+    node.name = `Context=search-page, State=Hover, Focus=${focus === 'on' ? 'On' : 'Off'}`;
+    set.appendChild(node);
+    return node;
+  });
+  const used = legacyHover[1].createInstance();
+  env.figma.currentPage.appendChild(used);
+  const before = { masters: all().length, ring: roleCount('Focus ring'), sets: set.id };
+  const closeIds = [closeIcon.id, closeRing.id];
+
+  await env.run();
+
+  assert.equal(tagged('components/search').id, before.sets, 'same set');
+  assert.deepEqual(
+    ['off', 'on'].map((focus) => tagged(`search/entry/pressing/${focus}`).id),
+    pressingIds,
+    'Hover nodes became Pressing in place',
+  );
+  assert.ok(!tagged('search/entry/hover/off') && !tagged('search/entry/hover/on'));
+  assert.ok(
+    all()
+      .filter((node) => !node.getPluginData('bepower-source').includes('/hover/'))
+      .every((node) => /, Field focus=(On|Off)$/.test(node.name) && !/Hover/.test(node.name)),
+  );
+  assert.ok(!tagged('search/search-page/hover/off'), 'unused Hover variant removed');
+  const kept = tagged('search/search-page/hover/on');
+  assert.ok(kept, 'Hover variant with an instance is kept');
+  assert.equal(kept.id, legacyHover[1].id);
+  assert.match(kept.name, /, Field focus=On$/);
+  assert.equal(kept.parent, set);
+  assert.equal(
+    all().length,
+    before.masters - 1,
+    'only the unused legacy Hover is gone; no duplicates',
+  );
+  assert.equal(roleCount('Focus ring'), before.ring);
+  const migrated = tagged('search/search-page/default/on');
+  const newBox = migrated.children.find(
+    (item) => item.getPluginData('bepower-role') === 'Close search',
+  );
+  assert.deepEqual(
+    [
+      newBox.children.find((item) => item.getPluginData('bepower-role') === 'Close').id,
+      newBox.children.find((item) => item.getPluginData('bepower-role') === 'Close focus ring').id,
+    ],
+    closeIds,
+    'Close icon and ring moved into Close search with the same ids',
+  );
+  assert.equal(newBox.width, 48);
+});
+
+test('search from 009985b: close ring grows to 56x56 in place and the clear ring is added once', async () => {
+  const env = environment();
+  await env.run();
+  const byRole = (role) =>
+    env.document.findAll((node) => node.getPluginData('bepower-role') === role);
+  const set = env.document.findOne(
+    (node) => node.getPluginData('bepower-source') === 'components/search',
+  );
+  // Rebuild the 009985b shape: close ring 42x42 at 0,0 (coincident), no clear ring.
+  const closeIds = byRole('Close focus ring').map((node) => node.id);
+  for (const ring of byRole('Close focus ring')) {
+    ring.resize(42, 42);
+    ring.x = ring.y = 0;
+  }
+  for (const ring of byRole('Clear focus ring')) ring.remove();
+  const masters = env.document.findAll((node) =>
+    node.getPluginData('bepower-source').startsWith('search/'),
+  ).length;
+  const properties = Object.keys(set.componentPropertyDefinitions).length;
+  assert.equal(byRole('Clear focus ring').length, 0);
+
+  await env.run();
+  await env.run();
+
+  assert.deepEqual(
+    byRole('Close focus ring').map((node) => node.id),
+    closeIds,
+    'same close ring nodes',
+  );
+  for (const ring of byRole('Close focus ring')) {
+    assert.deepEqual([ring.width, ring.height, ring.x, ring.y], [56, 56, -4, -4]);
+  }
+  assert.equal(byRole('Clear focus ring').length, 2, 'one clear ring per Typing variant');
+  assert.equal(
+    env.document.findAll((node) => node.getPluginData('bepower-source').startsWith('search/'))
+      .length,
+    masters,
+    'no new masters',
+  );
+  const names = Object.keys(set.componentPropertyDefinitions);
+  assert.equal(names.length, properties, 'rerun adds no property');
+  assert.equal(names.filter((name) => name.startsWith('Clear focus#')).length, 1);
+  assert.equal(names.filter((name) => name.startsWith('Close focus#')).length, 1);
+  assert.equal(
+    set.componentPropertyDefinitions[names.find((name) => name.startsWith('Clear focus#'))]
+      .defaultValue,
+    false,
+  );
+});
+
+test('the test double rejects layoutPositioning ABSOLUTE under a parent without auto layout', async () => {
+  const env = environment();
+  await env.run();
+  const clear = env.document
+    .findAll((node) => node.getPluginData('bepower-role') === 'Clear search')
+    .at(0);
+  const ring = clear.children.find(
+    (node) => node.getPluginData('bepower-role') === 'Clear focus ring',
+  );
+  assert.equal(clear.layoutMode, 'NONE');
+  assert.throws(() => {
+    ring.layoutPositioning = 'ABSOLUTE';
+  }, /Can only set layoutPositioning = ABSOLUTE if the parent node has layoutMode !== NONE/);
+  // Every generated ABSOLUTE node sits under an auto layout parent.
+  for (const node of env.document.findAll((item) => item.layoutPositioning === 'ABSOLUTE')) {
+    assert.notEqual(node.parent.layoutMode, 'NONE', `${node.name} parent has auto layout`);
+  }
+});
+
+test('search rerun from the partial state left by the failed 40a1430c246f run', async () => {
+  const env = environment();
+  await env.run();
+  const byRole = (role) =>
+    env.document.findAll((node) => node.getPluginData('bepower-role') === role);
+  const set = env.document.findOne(
+    (node) => node.getPluginData('bepower-source') === 'components/search',
+  );
+  // The failed run stopped right after creating "Clear focus ring": still auto layout, wrong
+  // size and position, no stroke, visible; no property yet. "Close search" lost its layout.
+  const clearIds = byRole('Clear focus ring').map((node) => node.id);
+  for (const ring of byRole('Clear focus ring')) {
+    ring.layoutMode = 'HORIZONTAL';
+    ring.resize(100, 100);
+    ring.x = ring.y = 0;
+    ring.strokeWeight = 0;
+    ring.visible = true;
+    ring.componentPropertyReferences = {};
+  }
+  const closeIds = byRole('Close focus ring').map((node) => node.id);
+  for (const box of byRole('Close search')) box.layoutMode = 'NONE';
+  const masters = env.document.findAll((node) =>
+    node.getPluginData('bepower-source').startsWith('search/'),
+  ).length;
+
+  await env.run();
+  await env.run();
+
+  assert.deepEqual(
+    byRole('Clear focus ring').map((node) => node.id),
+    clearIds,
+    'no duplicate clear ring',
+  );
+  assert.deepEqual(
+    byRole('Close focus ring').map((node) => node.id),
+    closeIds,
+    'no duplicate close ring',
+  );
+  for (const ring of byRole('Clear focus ring')) {
+    assert.deepEqual([ring.width, ring.height, ring.x, ring.y], [32, 32, -4, -4]);
+    assert.equal(ring.layoutMode, 'NONE');
+    assert.equal(ring.layoutPositioning, 'AUTO');
+    assert.equal(ring.strokeWeight, 2);
+    assert.equal(ring.visible, false);
+    assert.ok(ring.componentPropertyReferences.visible.startsWith('Clear focus#'));
+  }
+  for (const ring of byRole('Close focus ring')) {
+    assert.equal(ring.layoutPositioning, 'ABSOLUTE');
+    assert.equal(ring.parent.layoutMode, 'HORIZONTAL');
+    assert.deepEqual([ring.width, ring.height, ring.x, ring.y], [56, 56, -4, -4]);
+  }
+  assert.equal(
+    env.document.findAll((node) => node.getPluginData('bepower-source').startsWith('search/'))
+      .length,
+    masters,
+    'no new masters',
+  );
+  const names = Object.keys(set.componentPropertyDefinitions);
+  assert.equal(names.filter((name) => name.startsWith('Clear focus#')).length, 1);
+});
+
+test('search from 1c694a9: 42px fields become 48px in place, rings follow, rerun adds nothing', async () => {
+  const env = environment();
+  await env.run();
+  const byRole = (role) =>
+    env.document.findAll((node) => node.getPluginData('bepower-role') === role);
+  const searchMasters = () =>
+    env.document.findAll((node) => node.getPluginData('bepower-source').startsWith('search/'));
+  const searchFields = () =>
+    byRole('Field').filter((node) =>
+      node.parent.getPluginData('bepower-source').startsWith('search/'),
+    );
+  const searchRings = () =>
+    byRole('Focus ring').filter((node) =>
+      node.parent.getPluginData('bepower-source').startsWith('search/'),
+    );
+  // Rebuild the 1c694a9 shape: Field 42 with 8px vertical padding, Focus ring 50 high.
+  const fieldIds = searchFields().map((node) => node.id);
+  const ringIds = searchRings().map((node) => node.id);
+  for (const field of searchFields()) {
+    field.resize(field.width, 42);
+    field.paddingTop = field.paddingBottom = 8;
+  }
+  for (const ring of searchRings()) ring.resize(ring.width, 50);
+  const count = searchMasters().length;
+
+  await env.run();
+  await env.run();
+
+  assert.equal(searchMasters().length, count);
+  assert.deepEqual(
+    searchFields().map((node) => node.id),
+    fieldIds,
+  );
+  assert.deepEqual(
+    searchRings().map((node) => node.id),
+    ringIds,
+  );
+  for (const field of searchFields()) {
+    assert.deepEqual([field.height, field.paddingTop, field.paddingBottom], [48, 0, 0]);
+  }
+  for (const ring of searchRings()) assert.deepEqual([ring.height, ring.y], [56, -4]);
+  for (const box of byRole('Close search')) assert.deepEqual([box.width, box.height], [48, 48]);
+});
+
+test('input-field from 74418d3: 42px fields become 48px in place, rerun adds nothing', async () => {
+  const env = environment();
+  await env.run();
+  const inputMasters = () =>
+    env.document.findAll((node) => node.getPluginData('bepower-source').startsWith('input-field/'));
+  const inputFields = () =>
+    env.document
+      .findAll((node) => node.getPluginData('bepower-role') === 'Field')
+      .filter((node) => node.parent.getPluginData('bepower-source').startsWith('input-field/'));
+  // Rebuild the 74418d3 shape: Field 42 with 8px vertical padding.
+  const fieldIds = inputFields().map((node) => node.id);
+  for (const field of inputFields()) {
+    field.resize(field.width, 42);
+    field.paddingTop = field.paddingBottom = 8;
+  }
+  const count = inputMasters().length;
+  const masters = env.document.findAll((node) => node.type === 'COMPONENT').length;
+
+  await env.run();
+  await env.run();
+
+  assert.equal(inputMasters().length, count);
+  assert.equal(env.document.findAll((node) => node.type === 'COMPONENT').length, masters);
+  assert.deepEqual(
+    inputFields().map((node) => node.id),
+    fieldIds,
+  );
+  assert.equal(fieldIds.length, 5);
+  for (const field of inputFields()) {
+    assert.deepEqual([field.height, field.paddingTop, field.paddingBottom], [48, 0, 0]);
+    assert.equal(field.counterAxisAlignItems, 'CENTER');
+    assert.equal(field.parent.primaryAxisSizingMode, 'AUTO');
+  }
+});
+
+test('search from 520de80: close 42x42 and ring 46x46 become 48x48 and 56x56 in place, rerun adds nothing', async () => {
+  const env = environment();
+  await env.run();
+  const byRole = (role) =>
+    env.document.findAll((node) => node.getPluginData('bepower-role') === role);
+  const searchMasters = () =>
+    env.document.findAll((node) => node.getPluginData('bepower-source').startsWith('search/'));
+  // Rebuild the 520de80 shape: Close search 42x42, Close focus ring 46x46 at -2,-2.
+  const boxIds = byRole('Close search').map((node) => node.id);
+  const ringIds = byRole('Close focus ring').map((node) => node.id);
+  const iconIds = byRole('Close search').map(
+    (box) => box.children.find((item) => item.getPluginData('bepower-role') === 'Close').id,
+  );
+  for (const box of byRole('Close search')) box.resize(42, 42);
+  for (const ring of byRole('Close focus ring')) {
+    ring.resize(46, 46);
+    ring.x = ring.y = -2;
+  }
+  const count = searchMasters().length;
+
+  await env.run();
+  await env.run();
+
+  assert.equal(searchMasters().length, count, 'no new masters');
+  assert.deepEqual(
+    byRole('Close search').map((node) => node.id),
+    boxIds,
+  );
+  assert.deepEqual(
+    byRole('Close focus ring').map((node) => node.id),
+    ringIds,
+    'same ring nodes, none duplicated',
+  );
+  assert.deepEqual(
+    byRole('Close search').map(
+      (box) => box.children.find((item) => item.getPluginData('bepower-role') === 'Close').id,
+    ),
+    iconIds,
+  );
+  for (const box of byRole('Close search')) {
+    assert.deepEqual([box.width, box.height], [48, 48]);
+    assert.equal(box.clipsContent, false);
+  }
+  for (const ring of byRole('Close focus ring')) {
+    assert.deepEqual([ring.width, ring.height, ring.x, ring.y], [56, 56, -4, -4]);
+    assert.equal(ring.layoutPositioning, 'ABSOLUTE');
+    assert.equal(ring.parent.getPluginData('bepower-role'), 'Close search');
+  }
+  for (const box of byRole('Close search')) {
+    const icon = box.children.find((item) => item.getPluginData('bepower-role') === 'Close');
+    assert.deepEqual([icon.width, icon.height], [24, 24]);
+  }
+});
+
+// A text with FILL height (vertical STRETCH) is as tall as its parent and sits at the top, so it is
+// not centered even when the parent has counterAxisAlignItems CENTER. Model that rule here.
+function assertTextCentered(text) {
+  const parent = text.parent;
+  const where = `${text.getPluginData('bepower-role')} in ${parent.getPluginData('bepower-role')}`;
+  assert.notEqual(text.layoutAlign, 'STRETCH', `${where}: height must be HUG, not FILL`);
+  assert.ok(['HEIGHT', 'WIDTH_AND_HEIGHT'].includes(text.textAutoResize), `${where}: autoResize`);
+  assert.equal(text.textAlignVertical, 'CENTER', where);
+  assert.equal(parent.layoutMode, 'HORIZONTAL', where);
+  assert.equal(parent.counterAxisAlignItems, 'CENTER', `${where}: parent centers`);
+}
+
+function fieldTexts(env, prefix) {
+  const roles = ['Placeholder', 'Text', 'Search page value'];
+  const owner = (node) => {
+    for (let item = node; item; item = item.parent) {
+      if (item.getPluginData('bepower-source')) return item.getPluginData('bepower-source');
+    }
+    return '';
+  };
+  return env.document.findAll(
+    (node) =>
+      node.type === 'TEXT' &&
+      roles.includes(node.getPluginData('bepower-role')) &&
+      ['Field', 'Search text'].includes(node.parent.getPluginData('bepower-role')) &&
+      owner(node).startsWith(prefix),
+  );
+}
+
+test('text inside search and input-field fields hugs its height and is centered by the parent', async () => {
+  const env = environment();
+  await env.run();
+  const search = fieldTexts(env, 'search/');
+  const input = fieldTexts(env, 'input-field/');
+  assert.ok(search.length > 0 && input.length > 0);
+  for (const text of [...search, ...input]) assertTextCentered(text);
+  for (const box of env.document.findAll(
+    (node) => node.getPluginData('bepower-role') === 'Search text',
+  )) {
+    assert.notEqual(box.layoutAlign, 'STRETCH');
+    assert.equal(box.counterAxisSizingMode, 'AUTO');
+    assert.equal(box.counterAxisAlignItems, 'CENTER');
+    const caret = box.children.find((item) => item.getPluginData('bepower-role') === 'Text caret');
+    assert.deepEqual([caret.width, caret.height], [1, 16]);
+  }
+});
+
+test('text from 166981c (FILL height, top-aligned) is fixed in place, rerun adds nothing', async () => {
+  const env = environment();
+  await env.run();
+  const texts = [...fieldTexts(env, 'search/'), ...fieldTexts(env, 'input-field/')];
+  const ids = texts.map((node) => node.id);
+  const masters = env.document.findAll((node) => node.type === 'COMPONENT').length;
+  const count = env.document.findAll(() => true).length;
+  for (const text of texts) {
+    text.layoutAlign = 'STRETCH';
+    text.layoutGrow = 1;
+    text.textAlignVertical = 'TOP';
+    text.textAutoResize = 'NONE';
+  }
+  await env.run();
+  await env.run();
+  const after = [...fieldTexts(env, 'search/'), ...fieldTexts(env, 'input-field/')];
+  assert.deepEqual(
+    after.map((node) => node.id),
+    ids,
+  );
+  assert.equal(env.document.findAll((node) => node.type === 'COMPONENT').length, masters);
+  assert.equal(env.document.findAll(() => true).length, count);
+  for (const text of after) assertTextCentered(text);
 });

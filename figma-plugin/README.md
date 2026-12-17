@@ -308,6 +308,7 @@ I riempimenti dei componenti sono collegati alle variabili colore.
 livelli Label, Field e Bottom text seguono la larghezza dell'istanza tramite auto layout/stretch.
 La larghezza minima conserva entrambi gli inset laterali, gli slot icona e i gap. Nel consumer
 Angular il nome canonico è `bottomText`; `helperText` resta solo come alias deprecato.
+Il Field è alto 48 (era 42), senza padding verticale: icone e testo sono centrati dall'auto layout.
 
 `dist/tokens.json` permette di ispezionare i dati generati. Tutto `dist/` è rigenerabile e
 non va modificato manualmente né versionato.

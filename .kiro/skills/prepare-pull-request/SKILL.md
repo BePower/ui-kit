@@ -5,29 +5,49 @@ description: Prepare, push, open or update a BePower UI Kit PR with its required
 
 # Prepare a pull request
 
+## Choose the authorized actions
+
+- Preparation only (the default if no action is specified): validate and return a proposed
+  title `CU-<ClickUpId>_<description>` and body with the ClickUp link, applicable Figma references,
+  impact, checks and limitations.
+  Stop before committing, pushing, opening a PR or writing to ClickUp.
+- Commit or push only: perform the requested operation and stop before creating or editing a PR.
+- Open or update a PR: perform authorized prerequisites, then create or update only the intended PR.
+  Reuse existing authorization. If a necessary write is outside scope, finish local preparation
+  and identify the missing permission.
+- A ClickUp comment requires explicit authorization even when opening a PR.
+
 ## Scope and validation
 
-- Inspect status and intended commits; preserve unrelated/staged/untracked work. Commit only when
-  authorized. Use a feature branch `CU-<ClickUpId>_<short-description>`, never push to `main`.
+- Before drafting, inspect `git status --short`. Review staged (`git diff --cached`), unstaged
+  (`git diff`) and untracked files separately. Never stage, move, discard or commit work without authorization.
+- Compare branch commits (`git log --oneline <base>..HEAD`) and changes (`git diff <base>...HEAD`)
+  against the intended base. Flag unrelated changes and overlaps with local edits. Report what
+  the branch already includes and which local changes the draft proposes to include.
+- Use a feature branch `CU-<ClickUpId>_<short-description>`. Never push to `main`.
 - Follow [AGENTS.md](../../../projects/ui-kit/AGENTS.md) for library checks and
   [regenerate-figma-plugin](../regenerate-figma-plugin/SKILL.md) for plugin checks. Documentation-only
   work needs formatting/local-link checks; workflow changes need syntax and decision-path validation.
-  Format touched files and run `git diff --check`.
+  Run `git diff --check` and `git diff --cached --check`. Only edit files when changes are in scope.
 - For Sonar findings, follow [code-quality](../../steering/code-quality.md). After an authorized
   push, check analysis for that commit; report pending analysis instead of inferring gate success.
 - An authorized version bump happens **once per PR** in `projects/ui-kit/package.json`. Inspect
   existing changes first; component additions, rebuilds and follow-up commits do not each need bumps.
+- Before assessing publication risk, pushing or opening a PR, read the
+  [deployment rules](../regenerate-figma-plugin/references/deployment.md) and
+  [current workflow](../../../.github/workflows/build-figma-plugin.yml). Changed files alone
+  cannot predict publication. Even a docs-only PR may trigger it. Distinguish eligibility,
+  an attempted release and confirmed success.
 
-## Push and create
+## Remote actions only when authorized
 
-1. Push intended commits with `git push -u origin <feature-branch>` (no bare push). A clean working
-   tree is not required if unrelated local changes remain. Check the current
-   `.github/workflows/build-figma-plugin.yml`: internal PR pushes can publish changed plugin hashes;
-   plugin publication is distinct from native validation and design-library publication.
-2. Run `gh pr list --head <branch>` to avoid duplicates. Create against `main` with an explicit head,
+1. If a push is needed and authorized, use
+   `git push -u origin <feature-branch>`. Unrelated local changes may remain. For push only, skip PR mutations.
+2. Run `gh pr list --head <branch>` to avoid duplicates. If found, reuse the PR and
+   edit only as requested. Otherwise, for creation use `main` with an explicit head,
    provisional title `CU-<ClickUpId>_<description>` and `--body-file <file>` preserving newlines.
    Include ClickUp id/link, relevant Figma references, behavior/API impact, validation and limitations.
-3. Read the returned PR number and immediately set `CU-<ClickUpId>_<description> (#<number>)`.
+3. For a new PR, read the returned number and immediately set `CU-<ClickUpId>_<description> (#<number>)`.
    Validate the final title against this exact regex:
 
    ```regex
@@ -42,12 +62,12 @@ stored credentials; use normal interactive login in the user's terminal, never t
 
 ## ClickUp and handoff
 
-Include the task URL/id in GitHub. When this skill is explicitly invoked, add exactly one ClickUp
+Include the task URL/id in GitHub. Only for an authorized backlink, add exactly one ClickUp
 task comment via the configured connector with the PR URL and one-line summary; inspect existing
 comments to avoid duplicates. Do not change other task fields without explicit authorization.
-If the connector is unavailable, report the backlink pending; do not substitute unapproved raw API
+If an authorized comment cannot be checked or posted, report the backlink pending; do not substitute unapproved raw API
 calls or credentials.
 
-Report final PR title/URL, ClickUp link/backlink status, branch/commit, actual local/CI checks and
-remaining limitations. Do not claim completion with an invalid title, unpushed branch or missing
-GitHub → ClickUp link; distinguish a pending ClickUp backlink from completed work.
+- [ ] Distinguish a local draft from a submitted PR. Report branch, commit and actual local/CI checks.
+- [ ] For submission, verify the pushed head, final title, PR URL and GitHub → ClickUp link.
+- [ ] Report any requested backlink separately, including pending work and limitations.
