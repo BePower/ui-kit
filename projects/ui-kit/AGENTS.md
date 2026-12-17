@@ -1,121 +1,94 @@
-# Development instructions for @bepower/ui-kit
+# Development rules for @bepower/ui-kit
 
-These versioned project rules apply to `projects/ui-kit` and its descendants, regardless of the
-contributor, coding tool, account, or editor. If the current tool does not load this file
-automatically, provide it explicitly before work begins. Do not depend on private chat history,
-tool-specific memory, personal configuration, or machine-specific paths. Explicit task
-instructions take precedence over these defaults; report material exceptions.
+These rules cover `projects/ui-kit/**` for all contributors and tools. Load this file explicitly
+if needed and read any more specific `AGENTS.md` before editing. Explicit task instructions
+override defaults. Report material exceptions. Keep conventions versioned here and independent
+of private chats, personal settings and local paths.
 
-## Start here
+## Before editing
 
-- Read the [library README](README.md), [UI Elements Guide](docs/ui-elements.md), and the relevant
-  component documentation in `docs/components`. Read the [workspace README](../../README.md)
-  for setup and development commands. The UI Elements Guide defines the authoring pattern.
-- Inspect `git status --short`, the affected implementation, its tests, and its stories before
-  editing. Preserve pre-existing changes and untracked files; do not overwrite unrelated work.
-- Read any more specific `AGENTS.md` in the directories you change.
-- Keep changes scoped to the requested behavior. Resolve routine choices from existing patterns;
-  ask when missing requirements affect the public API or intended user experience.
-- Run npm commands from the workspace root (`bepower-ui-kit`), two levels above this file.
-  Use `.nvmrc`, root `package.json#packageManager`, and the existing npm lockfile for setup.
-  Check executable configuration before relying on a documented command.
+- Inspect `git status --short`, affected source, tests and stories. Preserve existing work,
+  including staged and untracked files. Follow local patterns within scope. Ask about unresolved
+  public API or UX decisions.
+- Read only relevant sections. For components check `docs/components/ui-<name>.md` if present
+  and the [UI Elements Guide](docs/ui-elements.md) for styling, Shadow DOM, typography, slots
+  or radio encapsulation. For new components read its default pattern and new element checklist.
+- Check the [library README](README.md) for new components, imports or package requirements.
+  Use the [workspace README](../../README.md) for setup as needed. Verify commands against config.
+- For shared work, assign file ownership, coordinate shared edits and review the combined diff.
+  Each contributor must read these rules.
 
-## Structure and public contracts
+## Public contracts
 
-- Components: `src/lib/components/<name>/ui-<name>.ts`, companion `.scss`, and `.spec.ts`.
-- Shared tokens and mixins: `src/lib/foundations`; shared types: `src/lib/interfaces`.
-  Keep component-local types beside their component until they are reused.
-- Shared runtime behavior: `src/lib/services`; examples: `stories`; Storybook setup: `.storybook`.
-- Public TypeScript entry point: `src/public-api.ts`, with component and interface barrel exports.
-  Export new consumer-facing components and types through the appropriate public entry points.
-- Package metadata and Sass exports: local `package.json`; packaging and foundation assets:
-  `ng-package.json`. Keep published exports and documentation consistent with implementation.
-- Treat input names, defaults, outputs, slots, exported types, accessibility behavior, and Sass
-  entry points as consumer contracts. Identify breaking changes rather than introducing them
-  silently. Keep app-specific business logic and API calls out of this reusable library.
+Paths below are relative to `projects/ui-kit` unless marked as workspace paths.
 
-## Component implementation
+- Keep components in `src/lib/components/<name>/ui-<name>.ts` with `.scss` and `.spec.ts`.
+  Keep types local until shared. Use `src/lib/interfaces` for shared types and `src/lib/services`
+  for shared runtime behavior. Exclude app logic and API calls.
+- Flag breaking changes to inputs, defaults, outputs, slots, exported types, accessibility and
+  Sass entry points. Export public types and components via their barrels and `src/public-api.ts`.
+  Align docs, `package.json` Sass exports and `ng-package.json` assets with implementation.
+- Each new component in `src/lib/components/index.ts` needs a Figma adapter in workspace
+  `figma-plugin/components.js` and regression tests in the same PR. Type-only exports are exempt.
+- Update component docs for API or behavior changes. Update the library README and UI Elements
+  Guide for new public components or authoring rules. Cover public variants and interactions
+  in `stories/ui-<name>.stories.ts`. Storybook imports sources directly.
 
-- Default to standalone Angular components with `ui-` selectors, `UI` class names,
-  `ViewEncapsulation.ShadowDom`, and `ChangeDetectionStrategy.OnPush`.
-- Follow the existing signal input pattern: `input()`, `booleanAttribute` for boolean attributes,
-  and `computed()` for derived state. Keep state in TypeScript and presentation in SCSS.
-- Keep APIs small and express design-system intent, such as `variant`, `size`, or `disabled`.
-  Avoid arbitrary styling inputs that make consumers reconstruct the design system.
-- Import only the required Ionic primitives from the standalone entry point. Prefer Ionic public
-  inputs, supported CSS custom properties, and exposed `::part` targets over internal DOM details.
-- Maintain strict typing. Do not suppress type errors or weaken configuration to hide defects.
-- Clean up subscriptions, event listeners, observers, and imperative overlays. Preserve browser
-  behavior and native-plugin fallback behavior where the affected component or service uses them.
+## Components and accessibility
 
-## Styling and accessibility
-
-- Read `docs/ui-elements.md` for Shadow DOM boundaries, slots, and semantic typography.
-  `ui-button` is the reference implementation; copy relevant patterns, not unrelated behavior.
-- Reuse `foundations` tokens for colors, spacing, sizes, typography, and shadows. Avoid new literal
-  visual values when equivalent tokens exist. Keep shared changes in foundations and local styles
-  in the component SCSS file.
-- For Ionic wrappers, include `root.shadow-root` on the host for Ionic color mapping.
-  Do not use unsupported selectors to reach through Ionic's shadow root.
-- Keep document-level rules in `foundations/base.scss`. Consumers explicitly import
-  `@bepower/ui-kit/base` after Ionic global imports; component styles cannot replace that contract.
-- Preserve semantic headings, paragraphs, and interactive elements. Do not introduce
-  `display: contents` on semantic typography primitives.
-- Verify accessible names, keyboard interaction, focus visibility, disabled/loading behavior,
-  and focus restoration for overlays as relevant. Accept consumer-provided labels rather than
-  embedding application-specific copy or a new application translation system.
-- For layout changes, check narrow and wide viewports, long content, scrolling, and safe areas
-  where relevant. Unit tests alone do not establish correct visual rendering or screen-reader use.
-
-## Stories, documentation, and icons
-
-- Add or update `stories/ui-<name>.stories.ts` for public variants and meaningful interaction
-  states. Storybook imports library sources directly, not `dist/ui-kit`.
-- Update the component's `docs/components` page when its API or behavior changes. Keep the
-  library README and UI Elements Guide current when adding public components or authoring rules.
-- Source SVGs live in the workspace `icons` directory. Read the
-  [icon importing guide](src/lib/components/icon/IMPORTING_ICONS.md) before changing icons;
-  use `npm run icons:import` for the generated registry and inspect its diff.
+- Follow `ui-button` where applicable. Default to standalone Angular, `ui-` selectors, `UI` classes,
+  `ViewEncapsulation.ShadowDom` and `ChangeDetectionStrategy.OnPush`. Use `input()`,
+  `booleanAttribute` and `computed()`. Keep state in TypeScript and presentation in component SCSS.
+  Preserve strict typing without suppressions.
+- Keep public APIs small. Documented CSS custom properties, exposed parts and other styling
+  hooks are public contracts. Avoid arbitrary styling inputs or CSS overrides that bypass
+  design rules. Prefer semantic variants backed by foundation tokens.
+- When extending visual customization, check contrast, focus visibility and target size
+  across applicable interaction states.
+- Import only needed standalone Ionic primitives. Use public inputs, supported CSS custom
+  properties and exposed `::part` targets. Never reach through private shadow DOM. Include
+  `root.shadow-root` on Ionic wrapper hosts for color mapping.
+- Reuse tokens and mixins from `src/lib/foundations` before adding literals. Put shared styles
+  there and document-level rules in `src/lib/foundations/base.scss`. Consumers import
+  `@bepower/ui-kit/base` after Ionic globals.
+- Clean up subscriptions, listeners, observers and overlays. Preserve browser and native-plugin fallbacks.
+- Keep semantic headings, paragraphs and controls. Never use `display: contents` on semantic typography.
+  Accept consumer labels without embedding app copy or adding a translation system.
+- Check names, keyboard, visible focus, disabled/loading states and overlay focus restoration.
+  For layout, check narrow/wide screens, long content, scrolling and safe areas as relevant.
+  Unit tests alone cannot verify rendering or screen-reader behavior.
 
 ## Verification
 
-All commands below run from the workspace root, not from `projects/ui-kit`.
+Run commands from the workspace root, two levels up. Run `nvm use` for `.nvmrc`.
+Follow root `package.json#packageManager` and the lockfile. Install with `npm ci` only when needed.
 
-- Setup: `nvm use`, then `npm ci` when dependencies need installation.
-- Focused tests: `npm test -- projects/ui-kit/src/lib/components/button/ui-button.spec.ts`
-  (replace the example with the affected spec).
-- Full suite: `npm test`.
-- Coverage: `npm run test:coverage`.
-- Test type checking: `npm run test:typecheck`.
-- Interactive component checks: `npm run storybook`.
-- Static Storybook validation: `npm run storybook:build`.
-- Publishable package validation: `npm run build`.
-- Formatting: `./node_modules/.bin/prettier --check <changed-files>`; format only relevant files.
+Apply every matching check. For documentation alone, check only formatting and local links.
 
-Tests use Vitest, Angular TestBed, and jsdom. Reuse workspace `testing/helpers.ts` and
-`testing/setup.ts`; tests transform sources in memory and must not depend on building `dist/ui-kit`.
-Add meaningful regression tests for changed behavior, including relevant error and interaction
-states. The measured runtime code has 100% coverage thresholds in `vitest.config.mts`; do not
-lower thresholds or add exclusions to conceal missing tests.
+- Runtime changes — add regressions for behavior, errors and interactions. Run
+  `npm test -- projects/ui-kit/src/lib/components/button/ui-button.spec.ts` with the affected
+  spec substituted, then `npm run test:coverage` and `npm run test:typecheck` before handoff.
+  `npm test` runs the full suite without coverage.
+- Components, API or Sass — run `npm run build`. It writes workspace `dist/ui-kit`, which may
+  be linked to a consumer. Avoid watch builds when linked output must stay stable.
+- New component export or plugin source change — run `node --test figma-plugin/plugin.test.mjs`.
+- Stories or `.storybook` config — run `npm run storybook:build`. Use `npm run storybook`
+  for interaction. Storybook runs without a package build.
+- Workspace `icons/` SVGs — first read the [icon guide](src/lib/components/icon/IMPORTING_ICONS.md).
+  Run `npm run icons:import` and inspect the generated diff.
+- All edits — run `./node_modules/.bin/prettier --check <changed-files>`.
+  Format only affected files. Never format the entire repository.
 
-For runtime changes, run focused tests during development and full coverage plus test type checking
-before handoff. Validate package compilation for component/API/Sass changes and Storybook builds
-for story/configuration changes. For documentation-only work, check formatting and local links.
-Report exactly which checks ran and any blockers; do not claim unperformed browser/native checks.
+Tests must never depend on `dist/ui-kit`. Vitest, Angular TestBed and jsdom run against
+sources in memory. Reuse workspace
+`testing/helpers.ts` and `testing/setup.ts`. Preserve the 100% thresholds for measured runtime code
+in `vitest.config.mts`. Never hide gaps with exclusions or weaker configuration.
 
-## Workspace safety and handoff
+## Safety and handoff
 
-- `npm run build` writes `dist/ui-kit`, which may be linked to a consumer. Use it deliberately
-  for package validation, not as a prerequisite for tests or Storybook. Do not start watch builds
-  concurrently with tasks that need the linked output to stay unchanged.
-- Do not hand-edit `dist`, `coverage`, `storybook-static`, installed dependencies, or generated
-  icon output in place of its sources. Do not commit credentials or expose tokens in logs.
-- Publishing, deployment, version changes, and history rewrites must be part of the authorized
-  task. Ordinary component development does not imply publishing the package.
-- If work is shared across multiple contributors or coding tools, assign bounded tasks and file
-  ownership. Everyone involved must read these rules; coordinate shared-file changes and review the
-  combined result.
-- Review the final diff. Report the behavior changed, consumer impact, checks run, and remaining
-  limitations. Preserve unrelated work and avoid repository-wide formatting.
-- Update this file when development conventions change. Keep rules portable and versioned here
-  rather than duplicating divergent instructions in personal accounts or editor settings.
+- Never hand-edit `dist`, `coverage`, `storybook-static`, installed dependencies or generated icons.
+  Keep credentials out of commits and logs.
+- Publish, deploy, change versions or rewrite history only when authorized.
+  Ordinary development does not authorize package publication.
+- Review the diff. Report changed behavior, consumer impact, actual checks, blockers and
+  outstanding browser or native validation. Update this file when conventions change.

@@ -7,24 +7,28 @@ description: Shared component behavior, safe value normalization and SonarCloud 
 
 # Shared behavior and SonarCloud
 
-- Inspect the reported rules and duplicate blocks. Extract a cohesive internal helper, template
-  or base only when contracts are shared. Do not force unrelated abstractions, suppress findings,
-  add scanner/coverage exclusions or lower thresholds to pass a gate.
-- Reference: `projects/ui-kit/src/lib/components/radio-group/` shares `RadioGroupBase` and a
-  template. Concrete Radio Button/Card groups retain selectors, child queries, generated name
-  prefixes and value-accessor providers. Keep implementation helpers out of public barrels.
+## Shared behavior changes
+
+- Extract a cohesive internal helper, base or template only for shared contracts. Let each concrete
+  component keep its own selector, child queries, name prefixes and value-accessor providers (for
+  example the radio groups under `projects/ui-kit/src/lib/components/radio-group/`). Keep
+  implementation helpers out of public barrels.
 - Preserve inherited signal inputs/model outputs, projection, validation, disabled/error
-  propagation, blur/touched behavior and Ionic DOM requirements. These radio groups intentionally
-  use Emulated encapsulation despite the library's ShadowDom default.
+  propagation, blur/touched behavior and the DOM a wrapped library requires. Components that wrap
+  Ionic may need Emulated encapsulation despite the library's ShadowDom default; state it where used.
 - Narrow `unknown` before conversion: unchecked `String(value)` can produce `[object Object]`.
-  Share normalization between programmatic writes and events. The radio-group contract preserves
-  strings, maps nullish values to `null`, stringifies number/boolean/bigint primitives and rejects
-  objects/arrays/symbols/functions with `TypeError`. Do not generalize this policy to other controls;
-  document changes to accepted values.
-- Test every consumer of shared behavior. Rejected values must preserve selection and avoid form
-  callbacks; `writeValue` must not call the registered change callback. Follow
+  Share normalization between programmatic writes and events, define per control which values are
+  accepted (nullish, primitives) and which are rejected with `TypeError`, and document changes.
+- Test every consumer of shared behavior. Rejected values must preserve the current value and avoid
+  form callbacks; `writeValue` must not call the registered change callback. Follow
   [AGENTS.md](../../projects/ui-kit/AGENTS.md) for coverage and Angular compilation checks.
-- Verify SonarCloud's analysis for the current PR/commit, distinguishing **new-code** from overall
-  duplication and coverage from issue resolution. Local tests, builds and duplication estimates
-  neither prove a passing quality gate nor predict its exact percentage. Report unavailable or
-  pending analysis explicitly.
+
+## For SonarCloud findings or gate checks only
+
+- Verify the PR, commit and SonarCloud gate. If it already passes, say so first. Distinguish
+  new code from overall metrics and gate status from individual issue resolution.
+- Before proposing a fix, identify the reported rule or metric, files and affected blocks.
+  If analysis is pending or details are unavailable, report the gap. Label independent
+  improvements as optional. Do not refactor solely for an unverified finding or force unrelated abstractions.
+- Local tests, builds and duplication estimates cannot prove gate status or exact percentages.
+  Never suppress findings, add scanner or coverage exclusions, or lower thresholds to pass a gate.
