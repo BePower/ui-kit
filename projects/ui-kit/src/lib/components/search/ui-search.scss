@@ -3,6 +3,9 @@
 @use 'foundations/sizes' as sizes;
 @use 'foundations/typography' as typography;
 
+// Gap between an element and its focus ring; with the 2px stroke the ring is 4px out.
+$ring-gap: sizes.$size-20;
+
 :host {
   @include root.shadow-root;
   box-sizing: border-box;
@@ -97,15 +100,14 @@ button {
 }
 
 // Keyboard focus on the clear and close buttons. Rule for every focus state: the ring is OUTSIDE the
-// tappable area and sticks out 2px per side. An outline starts at the border box edge when
-// outline-offset is 0, so a 2px outline with offset 0 has its outer edge 2px outside the box:
-// close 48x48 -> ring 52x52, clear 24x24 -> ring 28x28.
+// tappable area and sticks out 4px per side: 2px gap (outline-offset) + 2px stroke, the same as the
+// field ring. Close 48x48 -> ring 56x56, clear 24x24 -> ring 32x32.
 button:focus-visible {
   outline: sizes.$size-20 solid colors.$color-grey-default-grey;
-  outline-offset: 0;
+  outline-offset: $ring-gap;
 }
 
-// Close button: 48x48 tappable area (icon 24 centered), radius 8 like the field.
+// Close button: 48x48 tappable area (icon 24 centered), radius 8 like the field: ring radius 12.
 .close:focus-visible {
   border-radius: sizes.$size-80;
 }
@@ -141,7 +143,7 @@ button:focus-visible {
 // 4px from the border, radius 12px. It follows the field width because it is the field's outline.
 .control:has(input:focus) {
   outline: sizes.$size-20 solid colors.$color-grey-default-grey;
-  outline-offset: sizes.$size-20;
+  outline-offset: $ring-gap;
 }
 
 :host(.error) .control {

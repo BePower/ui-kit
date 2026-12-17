@@ -795,14 +795,15 @@ test('catalog generation preserves master IDs, properties and external content o
   assert.equal(closeRing.visible, false);
   assert.equal(closeRing.layoutPositioning, 'ABSOLUTE');
   assert.equal(closeRing.parent, closeBoxOf(searchPage));
-  // Focus rule: ring OUTSIDE the 48x48 tappable area, 2px per side -> 52x52 at -2,-2.
+  // Focus rule: ring OUTSIDE the 48x48 tappable area, 4px per side -> 56x56 at -4,-4, radius 12.
   assert.equal(closeBoxOf(searchPage).width, 48);
   assert.equal(closeBoxOf(searchPage).height, 48);
   assert.equal(closeBoxOf(searchPage).clipsContent, false);
-  assert.equal(closeRing.width, 52);
-  assert.equal(closeRing.height, 52);
-  assert.equal(closeRing.x, -2);
-  assert.equal(closeRing.y, -2);
+  assert.equal(closeRing.width, 56);
+  assert.equal(closeRing.height, 56);
+  assert.equal(closeRing.x, -4);
+  assert.equal(closeRing.y, -4);
+  assert.equal(closeRing.cornerRadius, 12);
   assert.equal(closeRing.strokeWeight, 2);
   assert.equal(closeRing.constraints.horizontal, 'STRETCH');
   assert.ok(closeRing.componentPropertyReferences.visible.startsWith('Close focus#'));
@@ -826,7 +827,7 @@ test('catalog generation preserves master IDs, properties and external content o
     assert.equal(searchText.children[1].height, 16);
     assert.ok(searchText.children[0].fills[0].boundVariables, 'typed text bound to a color');
     assert.equal(typingField.children[2].width, 24);
-    // Clear focus: ring OUTSIDE the 24x24 area, 2px per side -> 28x28 at -2,-2, hidden by default.
+    // Clear focus: ring OUTSIDE the 24x24 area, 4px per side -> 32x32 at -4,-4, radius 8, hidden by default.
     const clearArea = typingField.children[2];
     const clearRing = clearArea.children.find(
       (item) => item.getPluginData('bepower-role') === 'Clear focus ring',
@@ -837,10 +838,11 @@ test('catalog generation preserves master IDs, properties and external content o
     // The clear icon (from SVG) has no auto layout: Figma rejects ABSOLUTE there; x/y place the ring.
     assert.equal(clearArea.layoutMode, 'NONE');
     assert.equal(clearRing.layoutPositioning, 'AUTO');
-    assert.equal(clearRing.width, 28);
-    assert.equal(clearRing.height, 28);
-    assert.equal(clearRing.x, -2);
-    assert.equal(clearRing.y, -2);
+    assert.equal(clearRing.width, 32);
+    assert.equal(clearRing.height, 32);
+    assert.equal(clearRing.x, -4);
+    assert.equal(clearRing.y, -4);
+    assert.equal(clearRing.cornerRadius, 8);
     assert.equal(clearRing.strokeWeight, 2);
     assert.equal(clearRing.visible, false);
     assert.ok(clearRing.componentPropertyReferences.visible.startsWith('Clear focus#'));
@@ -1975,7 +1977,7 @@ test('search state from c278761 migrates in place: Hover -> Pressing, Focus -> F
   assert.equal(newBox.width, 48);
 });
 
-test('search from 009985b: close ring grows to 52x52 in place and the clear ring is added once', async () => {
+test('search from 009985b: close ring grows to 56x56 in place and the clear ring is added once', async () => {
   const env = environment();
   await env.run();
   const byRole = (role) =>
@@ -2005,7 +2007,7 @@ test('search from 009985b: close ring grows to 52x52 in place and the clear ring
     'same close ring nodes',
   );
   for (const ring of byRole('Close focus ring')) {
-    assert.deepEqual([ring.width, ring.height, ring.x, ring.y], [52, 52, -2, -2]);
+    assert.deepEqual([ring.width, ring.height, ring.x, ring.y], [56, 56, -4, -4]);
   }
   assert.equal(byRole('Clear focus ring').length, 2, 'one clear ring per Typing variant');
   assert.equal(
@@ -2083,7 +2085,7 @@ test('search rerun from the partial state left by the failed 40a1430c246f run', 
     'no duplicate close ring',
   );
   for (const ring of byRole('Clear focus ring')) {
-    assert.deepEqual([ring.width, ring.height, ring.x, ring.y], [28, 28, -2, -2]);
+    assert.deepEqual([ring.width, ring.height, ring.x, ring.y], [32, 32, -4, -4]);
     assert.equal(ring.layoutMode, 'NONE');
     assert.equal(ring.layoutPositioning, 'AUTO');
     assert.equal(ring.strokeWeight, 2);
@@ -2093,7 +2095,7 @@ test('search rerun from the partial state left by the failed 40a1430c246f run', 
   for (const ring of byRole('Close focus ring')) {
     assert.equal(ring.layoutPositioning, 'ABSOLUTE');
     assert.equal(ring.parent.layoutMode, 'HORIZONTAL');
-    assert.deepEqual([ring.width, ring.height, ring.x, ring.y], [52, 52, -2, -2]);
+    assert.deepEqual([ring.width, ring.height, ring.x, ring.y], [56, 56, -4, -4]);
   }
   assert.equal(
     env.document.findAll((node) => node.getPluginData('bepower-source').startsWith('search/'))
@@ -2184,7 +2186,7 @@ test('input-field from 74418d3: 42px fields become 48px in place, rerun adds not
   }
 });
 
-test('search from 520de80: close 42x42 and ring 46x46 become 48x48 and 52x52 in place, rerun adds nothing', async () => {
+test('search from 520de80: close 42x42 and ring 46x46 become 48x48 and 56x56 in place, rerun adds nothing', async () => {
   const env = environment();
   await env.run();
   const byRole = (role) =>
@@ -2228,7 +2230,7 @@ test('search from 520de80: close 42x42 and ring 46x46 become 48x48 and 52x52 in 
     assert.equal(box.clipsContent, false);
   }
   for (const ring of byRole('Close focus ring')) {
-    assert.deepEqual([ring.width, ring.height, ring.x, ring.y], [52, 52, -2, -2]);
+    assert.deepEqual([ring.width, ring.height, ring.x, ring.y], [56, 56, -4, -4]);
     assert.equal(ring.layoutPositioning, 'ABSOLUTE');
     assert.equal(ring.parent.getPluginData('bepower-role'), 'Close search');
   }

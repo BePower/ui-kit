@@ -190,12 +190,14 @@ describe('UISearch', () => {
     expect(root.querySelector('.clear svg')!.getAttribute('width')).toBe('24');
   });
 
-  it('draws the focus ring outside the tappable area, 2px per side (close 52x52, clear 28x28)', () => {
-    // outline-offset 0 starts the 2px outline at the box edge: its outer edge is 2px outside.
+  it('draws the focus ring outside the tappable area, 4px per side (close 56x56, clear 32x32)', () => {
+    // 2px gap (outline-offset) + 2px outline: the outer edge is 4px outside, like the field ring.
     expect(scss).toMatch(
-      /button:focus-visible\s*\{[^}]*outline:\s*sizes\.\$size-20 solid[^}]*outline-offset:\s*0;/,
+      /button:focus-visible\s*\{[^}]*outline:\s*sizes\.\$size-20 solid[^}]*outline-offset:\s*\$ring-gap;/,
     );
     expect(scss).not.toMatch(/\.close:focus-visible\s*\{[^}]*outline-offset/);
+    expect(scss).toMatch(/\$ring-gap:\s*sizes\.\$size-20;/);
+    expect(scss).toMatch(/\.control:has\(input:focus\)\s*\{[^}]*outline-offset:\s*\$ring-gap;/);
     expect(scss).not.toMatch(/outline-offset:\s*-/);
   });
 

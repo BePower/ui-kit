@@ -66,11 +66,12 @@ layoutMode !== NONE`, build 40a1430c246f on a Clear search node made from SVG). 
 - Build the adapter from the real Figma set (axes, variant list, overlay nodes such as focus
   rings), not from the Angular API alone. Adding a state later inserts variants into the existing
   set; update counts and keep the rerun test (no new masters, no duplicated nodes).
-- Focus rule (designer): a focus state is always an OUTER ring, 2px stroke, sticking out 2px per
-  side of the tappable area (ring = area + 4, at -2,-2, absolute, hidden by default, bound to a
-  boolean property such as `Close focus`/`Clear focus`). In Angular: `outline: 2px solid;
-outline-offset: 0` on `:focus-visible` of the tappable element. The Search Field focus ring (4px
-  out) predates the rule and is unchanged.
+- Focus rule (designer): a focus state is always an OUTER ring, 2px stroke, sticking out 4px per
+  side of the tappable area (2px gap + 2px stroke; ring = area + 8, at -4,-4, radius = area radius
+  - 4, absolute, hidden by default, bound to a boolean property such as `Close focus`/`Clear
+focus`). One constant holds the 4px in the plugin. In Angular: `outline: 2px solid;
+outline-offset: 2px` on `:focus-visible` of the tappable element. The Search Field ring follows the
+    same rule.
 - Search reference (Foundation `EPZunrpuNi85EbwCWbQbSn`, set `4627:756`): axes `Context`, `State`,
   `Field focus` (renamed from `Focus`, in place). Field focus keeps the 1px border and adds a 2px
   ring sibling of the field, 4px outside r12 in both contexts (Figma draws search-page 4px inside;
@@ -79,7 +80,7 @@ outline-offset: 0` on `:focus-visible` of the tappable element. The Search Field
   border. Disabled exists for entry only. Typing has typed text in Default Grey, a 1x16 caret (a
   static drawing; Angular uses the native caret) and the clear icon inside the field. The search-page
   row is responsive (field FILL, 48 high with vertical padding 0 and CENTER alignment, root hugs it; "Close search" fixed 48x48 with the 24 icon centered); the Close
-  focus ring is 52x52 at -2,-2 around that 48x48 box; Clear focus ring (Typing) is 28x28 around the
+  focus ring is 56x56 at -4,-4 (r12) around that 48x48 box; Clear focus ring (Typing) is 32x32 at -4,-4 (r8) around the
   24x24 "Clear search" node. A renamed state is migrated in place through `component(id, name,
 legacyId)`; a removed state is deleted only when `getInstancesAsync()` is empty.
 
